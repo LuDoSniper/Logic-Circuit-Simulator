@@ -1,9 +1,10 @@
+import { isReversedBusPort, mapBusLanes } from "./ExternalPinLayout"
 import type { CustomComponent } from "./components/CustomComponent"
 import type { Input } from "./components/Input"
 import type { Output } from "./components/Output"
 import type { Component } from "./components/Component"
 import { testInputPhases } from "./ComponentTestExecution"
-import { circuitSignature, makeTruthInputs, summarizeDevelopmentResults, TestGame, validBinary, type DevelopmentCase, type DevelopmentResult, type TestPort, type TruthTable } from "./CustomComponentTesting"
+import { componentTestSignature, makeTruthInputs, summarizeDevelopmentResults, TestGame, validBinary, type DevelopmentCase, type DevelopmentResult, type TestPort, type TruthTable } from "./CustomComponentTesting"
 import { binaryStringRepr } from "./utils"
 import { getLang } from "./strings"
 
@@ -67,7 +68,7 @@ export function openComponentTestingDialog(root: CustomComponent, host: HTMLElem
     const ins = ports(components.filter((c): c is Input => c.def.type === "in" && !(c as Input).isConstant))
     const outs = ports(components.filter((c): c is Output => c.def.type === "out" && !(c as Output).isInternal))
     const bits = ins.reduce((n,p) => n + p.bits, 0)
-    const signature = () => circuitSignature(editor.factory.buildCustomTestingCircuit(root), id => editor.factory.getCustomDef(id)?.circuit)
+    const signature = () => componentTestSignature(editor.factory.buildCustomTestingCircuit(root), id => editor.factory.getCustomDef(id),root.draftPinLayout)
     const newId = () => typeof crypto.randomUUID === "function" ? crypto.randomUUID() : Date.now().toString(36) + "-" + Math.random().toString(36).slice(2)
     function currentResults(): Record<string, DevelopmentResult> {
         try { if (draft.results?.signature === signature()) return draft.results.cases } catch { /* invalid circuit */ }
@@ -140,14 +141,14 @@ export function openComponentTestingDialog(root: CustomComponent, host: HTMLElem
             const clocks = ins.map((p,i) => p.bits === 1 && (/^(clk|clock|horloge)$/i.test(p.name) || inputs[i].isLinkedToSomeClock))
             const applyValues = (values: string[], indexes: readonly number[]) => {
                 for (const i of indexes) {
-                    inputs[i].setValue([...values[i]].reverse().map(bit => bit === "1"))
+                    inputs[i].setValue(mapBusLanes([...values[i]].reverse().map(bit => bit === "1"),isReversedBusPort(root.draftPinLayout,ins[i].id)))
                     inputs[i].propagateCurrentValue()
                 }
                 sandbox.settle()
             }
             // Each execution starts from a fresh circuit with manual clocks low.
             // No reset is invented: the suite must explicitly initialize its memory.
-            let previous = inputs.map(input => binaryStringRepr(input.value))
+            let previous = inputs.map((input,i) => binaryStringRepr(mapBusLanes(input.value,isReversedBusPort(root.draftPinLayout,ins[i].id))))
             if (sequential) {
                 const initial = ins.map(p => "0".repeat(p.bits))
                 applyValues(initial,ins.map((_,i)=>i).filter(i=>clocks[i]))
@@ -163,7 +164,7 @@ export function openComponentTestingDialog(root: CustomComponent, host: HTMLElem
                 previous = values.slice()
                 sandbox.settle()
                 sandbox.assertValid()
-                return outputs.map(port => binaryStringRepr(port.value))
+                return outputs.map((port,i) => binaryStringRepr(mapBusLanes(port.value,isReversedBusPort(root.draftPinLayout,outs[i].id))))
             }
             await action(evaluate)
         } catch (error) {

@@ -434,7 +434,7 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
         heightInput.value = String(def.gridHeight)
         automaticSize.disabled = draftSize === undefined
         dropHint.textContent = "Taille : " + def.gridWidth + " × " + def.gridHeight + " cases. Glissez les bordures ou les angles pour redimensionner."
-        allEntries = pins.map(pin => ({ id: pin.id, side: pin.orient, ...(pin.bus ? { bus: true } : {}), ...(pin.bitOrder === undefined ? {} : { bitOrder: pin.bitOrder }) }))
+        allEntries = pins.map(pin => ({ id: pin.id, side: pin.orient, ...(pin.bus ? { bus: true } : {}), ...(pin.bitOrder === undefined ? {} : { bitOrder: pin.bitOrder }), ...(pin.busBitOrder === undefined ? {} : { busBitOrder: pin.busBitOrder }) }))
         groups.replaceChildren()
         for (const side of sides) {
             const group = document.createElement("section")
@@ -504,19 +504,19 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
                     bus.setAttribute("aria-label",pin.name + " : " + bus.title)
                     bus.setAttribute("aria-pressed",String(!!pin.bus))
                     row.append(bus)
-                    if (!pin.bus) {
-                        const order = effectiveBitOrder(side,pin.bitOrder)
-                        const first = pinBitAtSlot(0,pin.numBits,side,order)
-                        const last = pinBitAtSlot(pin.numBits-1,pin.numBits,side,order)
+                    {
+                        const order = pin.bus ? (pin.busBitOrder ?? "lsb-first") : effectiveBitOrder(side,pin.bitOrder)
+                        const first = order === "lsb-first" ? 0 : pin.numBits-1
+                        const last = pin.numBits-1-first
                         const orderButton = button(first + " → " + last, () => {
                             const next: PinBitOrder = order === "lsb-first" ? "msb-first" : "lsb-first"
-                            draft = allEntries.map(entry => entry.id === pin.id ? { ...entry, bitOrder: next } : entry)
+                            draft = allEntries.map(entry => entry.id === pin.id ? { ...entry, ...(pin.bus ? {busBitOrder:next} : {bitOrder:next}) } : entry)
                             render()
                         })
                         orderButton.className = "pin-bit-order"
                         const fr = getLang() === "fr"
                         const vertical = side === "w" || side === "e"
-                        const direction = vertical ? (fr ? "haut → bas" : "top → bottom") : (fr ? "gauche → droite" : "left → right")
+                        const direction = pin.bus ? (fr ? "bit externe 0 vers les bits internes" : "external bit 0 to internal bits") : vertical ? (fr ? "haut → bas" : "top → bottom") : (fr ? "gauche → droite" : "left → right")
                         orderButton.title = (fr ? "Ordre des bits (" : "Bit order (") + direction + ") : " + first + " → " + last + (fr ? ". Cliquer pour inverser." : ". Click to reverse.")
                         orderButton.setAttribute("aria-label",pin.name + " : " + orderButton.title)
                         row.append(orderButton)
@@ -567,7 +567,7 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
             const color = pin.isIn ? "var(--pin-input)" : "var(--pin-output)"
             const label = pin.name + (pin.numBits > 1 ? " [" + pin.numBits + "]" : "")
             const group = shape("g", { class: "pin-preview-handle", "data-preview-pin": pin.id })
-            shape("title", {}, label + " — glisser pour déplacer", group)
+            shape("title", {}, label + (pin.bus ? (pin.busBitOrder === "msb-first" ? " — bus inversé / reversed bus" : " — bus direct / normal bus") : "") + " — glisser pour déplacer", group)
             const count = pin.bus ? 1 : pin.numBits
             // Match the simulator's individual-pin spacing, with a compact preview for large groups.
             const spacing = useCompact(pin.numBits) ? 12 : 24
@@ -588,6 +588,7 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
                 }
             }
             group.addEventListener("pointerdown", e => startDrag(e, pin.id, label))
+            if (pin.bus && pin.busBitOrder === "msb-first") shape("text",{x:px-dx*20,y:py-dy*20,fill:color,"font-size":10,"font-weight":700,"text-anchor":"middle","dominant-baseline":"middle","pointer-events":"none"},"↔",group)
             const tx = px + dx * 8, ty = py + dy * 9
             const attrs: Record<string, string | number> = { x: tx, y: ty, fill: "currentColor", "font-size": 11, "dominant-baseline": "middle", "text-anchor": dx < 0 ? "end" : dx > 0 ? "start" : dy < 0 ? "start" : "end" }
             if (dy !== 0) attrs.transform = "rotate(-90 " + tx + " " + ty + ")"

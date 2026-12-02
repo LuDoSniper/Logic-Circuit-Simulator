@@ -220,3 +220,26 @@ test("expanded custom ports can reverse physical order independently of logical 
     assert.equal(ExternalPinLayout.decode([{id:"A",side:"w",bitOrder:"msb-first"}])._tag,"Right")
     assert.equal(ExternalPinLayout.decode([{id:"A",side:"w",bitOrder:"bad"}])._tag,"Left")
 })
+
+import { isReversedBusPort, mapBusLanes } from "../simulator/src/ExternalPinLayout.ts"
+import { componentTestSignature } from "../simulator/src/CustomComponentTesting.ts"
+test("compact bus mapping reverses actual bits only when explicitly selected", () => {
+    const bits = [true,false,false,false,false,false,false,false]
+    for (const side of ["w","e","n","s"]) {
+        const layout = [{id:"A",side,bus:true,busBitOrder:"msb-first"}]
+        assert.equal(ExternalPinLayout.decode(layout)._tag,"Right")
+        assert.equal(isReversedBusPort(layout,"A"),true)
+        assert.deepEqual(mapBusLanes(bits,true),[false,false,false,false,false,false,false,true])
+        assert.deepEqual(mapBusLanes(mapBusLanes(bits,true),true),bits)
+        assert.deepEqual(mapBusLanes(bits,false),bits)
+        assert.equal(isReversedBusPort([{id:"A",side,bus:true,bitOrder:"msb-first"}],"A"),false)
+        assert.equal(isReversedBusPort([{...layout[0],bus:false}],"A"),false)
+    }
+})
+test("bus mapping invalidates component test results and nested signatures", () => {
+    const circuit={components:{A:{type:"in",bits:8}}}
+    const layout=[{id:"A",side:"w",bus:true,busBitOrder:"msb-first"}]
+    assert.notEqual(componentTestSignature(circuit,()=>undefined,layout),componentTestSignature(circuit,()=>undefined))
+    const parent={components:{child:{type:"custom-child"}}}
+    assert.notEqual(componentTestSignature(parent,()=>({circuit,pinLayout:layout})),componentTestSignature(parent,()=>({circuit})))
+})

@@ -184,9 +184,18 @@ export function createServer({ dbPath = process.env.LOGIC_DB || resolve(root, "d
         if (method === "PUT") {
             const { circuit, revision } = await body(req)
             if (!validCircuit(circuit) || !Number.isInteger(revision) || revision < 1) throw fail(400, "Circuit ou révision invalide.")
-            const result = db.prepare("UPDATE projects SET circuit=?, revision=revision+1, updated_at=? WHERE id=? AND user_id=? AND revision=?").run(JSON.stringify(circuit),Date.now(),id,u.id,revision)
-            if (result.changes !== 1) throw fail(409, "Ce projet a changé dans un autre onglet. Rechargez-le ou créez une copie.")
-            return json(res, 200, { project: project(owned(id,u.id)) })
+            const serialized = JSON.stringify(circuit)
+            const result = db.prepare("UPDATE projects SET circuit=?, revision=revision+1, updated_at=? WHERE id=? AND user_id=? AND revision=?").run(serialized,Date.now(),id,u.id,revision)
+            const current = owned(id,u.id)
+            if (result.changes !== 1) {
+                // A lost response or duplicate request must not turn a successful
+                // write into a conflict. Only acknowledge identical stored data;
+                // never overwrite a newer, different circuit with a stale revision.
+                if (revision >= current.revision || current.circuit !== serialized) {
+                    throw fail(409, "Une version différente de ce projet est enregistrée sur le serveur. Rechargez-le ou créez une copie pour conserver vos modifications.")
+                }
+            }
+            return json(res, 200, { project: project(current) })
         }
         if (method === "PATCH") {
             const { name } = await body(req)

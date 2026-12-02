@@ -4,6 +4,7 @@ import type { Circuit } from "./Serialization"
 type User = { id: string, email: string }
 type ProjectSummary = { id: string, name: string, revision: number, updated_at: number }
 type Project = ProjectSummary & { circuit: Circuit }
+type SaveAttempt = { id: string, revision: number, circuit: Circuit }
 class ApiError extends Error {
     constructor(public readonly status: number, message: string) { super(message) }
 }
@@ -29,6 +30,8 @@ export class AccountWorkspace {
     private active: ProjectSummary | undefined
     private guest: Circuit | undefined
     private pending: Circuit | undefined
+    // Keep an unacknowledged write intact even when newer edits arrive.
+    private attempt: SaveAttempt | undefined
     private inFlight: Promise<void> | undefined
     private timer: ReturnType<typeof setTimeout> | undefined
     private problem: string | undefined
@@ -40,8 +43,8 @@ export class AccountWorkspace {
     private disposed = false
     private readonly button: HTMLButtonElement
     private readonly status: HTMLSpanElement
-    private readonly online = () => { if (this.pending && !this.conflict && !this.expired) void this.flush().catch(() => undefined) }
-    private readonly visibility = () => { if (document.visibilityState === "hidden" && this.pending && !this.conflict && !this.expired) void this.flush().catch(() => undefined) }
+    private readonly online = () => { if ((this.pending || this.attempt) && !this.conflict && !this.expired) void this.flush().catch(() => undefined) }
+    private readonly visibility = () => { if (document.visibilityState === "hidden" && (this.pending || this.attempt) && !this.conflict && !this.expired) void this.flush().catch(() => undefined) }
 
     constructor(private readonly editor: LogicEditor, private readonly host: HTMLElement, toolbar: HTMLElement) {
         this.button = document.createElement("button")
@@ -61,16 +64,16 @@ export class AccountWorkspace {
     }
 
     public get hasProject() { return this.active !== undefined }
-    public get hasUnsavedChanges() { return this.pending !== undefined || this.inFlight !== undefined || this.conflict }
+    public get hasUnsavedChanges() { return this.pending !== undefined || this.attempt !== undefined || this.inFlight !== undefined || this.conflict }
     private snapshot(): Circuit { return clone(this.editor.save()) }
     private empty(name?: string): Circuit { return { v: this.editor.save().v, ...(name ? { opts: { name } } : {}) } }
 
     private refreshStatus() {
         const title = !this.available ? "Mode local" : this.active
-            ? (this.conflict ? "Conflit de sauvegarde" : this.problem ? "Non sauvegardé" : this.pending || this.inFlight ? "Sauvegarde…" : "Synchronisé")
+            ? (this.conflict ? "Conflit de sauvegarde" : this.problem ? "Non sauvegardé" : this.pending || this.attempt || this.inFlight ? "Sauvegarde…" : "Synchronisé")
             : this.user ? "Choisir un projet" : "Se connecter"
         this.status.textContent = title
-        this.button.dataset.state = this.conflict || this.problem ? "error" : this.pending || this.inFlight ? "saving" : this.active ? "saved" : "guest"
+        this.button.dataset.state = this.conflict || this.problem ? "error" : this.pending || this.attempt || this.inFlight ? "saving" : this.active ? "saved" : "guest"
         this.button.title = this.active ? this.active.name + " — " + (this.problem ?? title) : title
         this.button.setAttribute("aria-label", this.button.title)
     }
@@ -114,6 +117,7 @@ export class AccountWorkspace {
         this.timer = undefined
         this.active = project
         this.pending = undefined
+        this.attempt = undefined
         this.problem = undefined
         this.conflict = false
         this.expired = false
@@ -135,36 +139,61 @@ export class AccountWorkspace {
         this.refreshStatus()
     }
 
-    public async flush(): Promise<void> {
+    public flush(): Promise<void> {
         if (this.timer !== undefined) clearTimeout(this.timer)
         this.timer = undefined
-        if (this.conflict || this.expired) throw new Error(this.problem ?? "Sauvegarde bloquée.")
-        if (this.inFlight) { await this.inFlight; if (this.pending) await this.flush(); return }
-        if (!this.active || !this.pending) return
-        const active = this.active
-        const circuit = this.pending
-        this.pending = undefined
-        this.inFlight = (async () => {
-            try {
-                const { project } = await api<{ project: Project }>("projects/" + active.id, "PUT", { circuit, revision: active.revision })
-                if (this.active?.id === active.id) {
+        // Every caller joins the same drain; only this owner clears inFlight.
+        if (this.inFlight) return this.inFlight
+        if (this.conflict || this.expired) return Promise.reject(new Error(this.problem ?? "Sauvegarde bloquée."))
+        if (!this.active || this.disposed || (!this.pending && !this.attempt)) return Promise.resolve()
+        this.inFlight = this.drainSaves().finally(() => {
+            this.inFlight = undefined
+            this.refreshStatus()
+        })
+        this.refreshStatus()
+        return this.inFlight
+    }
+
+    private async drainSaves(): Promise<void> {
+        while (!this.disposed && this.active && (this.pending || this.attempt)) {
+            if (!this.attempt) {
+                this.attempt = {id:this.active.id,revision:this.active.revision,circuit:this.pending!}
+                this.pending = undefined
+            }
+            const attempt = this.attempt
+            let retry = false
+            while (true) {
+                try {
+                    const { project } = await api<{ project: Project }>("projects/" + attempt.id, "PUT", {
+                        circuit:attempt.circuit, revision:attempt.revision,
+                    })
+                    if (this.disposed || this.active?.id !== attempt.id) return
                     this.active = project
+                    this.attempt = undefined
                     this.problem = undefined
-                }
-            } catch (e) {
-                if (this.active?.id === active.id) {
-                    this.pending ??= circuit
+                    this.conflict = false
+                    this.expired = false
+                    break
+                } catch (e) {
+                    if (this.disposed || this.active?.id !== attempt.id) return
+                    // A request may have committed even if the response was lost.
+                    // Retry the exact same write once, before sending newer edits.
+                    const transient = !(e instanceof ApiError) || e.status >= 500 || e.status === 408 || e.status === 429
+                    if (transient && !retry) {
+                        retry = true
+                        await new Promise(resolve => setTimeout(resolve,500))
+                        if (this.disposed || this.active?.id !== attempt.id) return
+                        continue
+                    }
                     this.problem = errorText(e)
                     this.conflict = e instanceof ApiError && e.status === 409
                     this.expired = e instanceof ApiError && e.status === 401
+                    // Never replace a newer pending snapshot with the older failed write.
+                    // The original attempt stays available for an idempotent retry.
+                    throw e
                 }
-                throw e
             }
-        })()
-        this.refreshStatus()
-        try { await this.inFlight }
-        finally { this.inFlight = undefined; this.refreshStatus() }
-        if (this.pending) await this.flush()
+        }
     }
 
     public async resetProject() {
@@ -198,6 +227,7 @@ export class AccountWorkspace {
         this.active = undefined
         this.user = null
         this.pending = undefined
+        this.attempt = undefined
         this.guest = undefined
         this.problem = undefined
         this.conflict = false

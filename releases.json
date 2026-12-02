@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.6.2",
+    "date": "2026-12-02",
+    "title": "Sauvegarde automatique fiable",
+    "changes": [
+      {
+        "kind": "fix",
+        "text": "Les sauvegardes identiques renvoyées après une réponse perdue ne créent plus de faux conflits. Les requêtes sont sérialisées et les modifications récentes restent en attente sans écraser un véritable conflit.",
+        "en": "Identical save retries after a lost response no longer create false conflicts. Writes are serialized and newer edits remain pending without overwriting genuine conflicts."
+      }
+    ]
+  },
+  {
     "version": "0.6.1",
     "date": "2026-12-02",
     "title": "Ordre des bits des bus",

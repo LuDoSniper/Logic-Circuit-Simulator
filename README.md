@@ -92,3 +92,5 @@ Development tests run in order on a fresh isolated simulation, keeping state bet
 ### Logica release versions
 
 Maintain `releases.json` newest-first and increment its version for each production release. The upstream package version is independent. `npm run bundle` embeds the release version, actual Git HEAD and build time into both browser bundles and writes `simulator/lib/build-info.json`. The toolbar version opens the changelog and compares loaded metadata to the public no-store build metadata. This identifies the running frontend, not merely the latest GitHub commit. A successful CI build alone does not establish a successful production deployment.
+
+Cloud autosave uses one shared write drain. Unacknowledged snapshots are retried unchanged before sending newer edits; the server acknowledges stale retries only when their circuit is identical to the currently stored circuit. A genuinely different stale write still returns HTTP 409. This avoids overwriting concurrent changes while recovering from lost save responses.

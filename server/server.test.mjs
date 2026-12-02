@@ -25,7 +25,14 @@ test("registration, session, project isolation, revisions, logout and CSRF", asy
         const id=created.data.project.id
         const path="/api/projects/"+id
         assert.equal((await req(path,"PUT",{circuit:c,revision:1})).data.project.revision,2)
-        assert.equal((await req(path,"PUT",{circuit:c,revision:1})).status,409)
+        // The first write committed but its response may have been lost. A retry is acknowledged without incrementing the revision.
+        const duplicate = await req(path,"PUT",{circuit:c,revision:1})
+        assert.equal(duplicate.status,200)
+        assert.equal(duplicate.data.project.revision,2)
+        const changed = {...c,opts:{name:"Modification locale"}}
+        assert.equal((await req(path,"PUT",{circuit:changed,revision:1})).status,409)
+        assert.equal((await req(path,"PUT",{circuit:c,revision:99})).status,409)
+        assert.deepEqual((await req(path)).data.project.circuit,c)
         const b=await req("/api/register","POST",{email:"b@example.com",password:"another-password-123"},"")
         const other=b.cookie.split(";")[0]
         assert.equal((await req(path,"GET",undefined,other)).status,404)
@@ -70,4 +77,30 @@ test("public build metadata identifies the built code and is not cached", async 
             assert.equal(info.releases[0].version,info.version)
         } else assert.equal(res.status,404)
     } finally { await new Promise(r=>server.close(r)) }
+})
+
+
+test("lost save response, concurrent duplicates and newer edits preserve revision protection", async () => {
+    const server = createServer({dbPath:":memory:",secure:false})
+    await new Promise(r=>server.listen(0,"127.0.0.1",r))
+    const base="http://127.0.0.1:"+server.address().port
+    let cookie=""
+    const req=async(path,method="GET",data)=>{
+        const res=await fetch(base+"/api/"+path,{method,headers:{Origin:base,Cookie:cookie,...(data===undefined?{}:{"Content-Type":"application/json"})},...(data===undefined?{}:{body:JSON.stringify(data)})})
+        if(res.headers.get("set-cookie")) cookie=res.headers.get("set-cookie").split(";")[0]
+        return {status:res.status,data:await res.json()}
+    }
+    try {
+        await req("register","POST",{email:"save@example.com",password:"save-password-123"})
+        const make = name=>({v:8,components:{},wires:[],opts:{name}})
+        const created=await req("projects","POST",{name:"CPU",circuit:make("initial")})
+        const path="projects/"+created.data.project.id
+        const first={circuit:make("edit A"),revision:1}
+        const duplicates=await Promise.all([req(path,"PUT",first),req(path,"PUT",first)])
+        for(const response of duplicates) {assert.equal(response.status,200);assert.equal(response.data.project.revision,2)}
+        const newer=await req(path,"PUT",{circuit:make("edit B"),revision:2})
+        assert.equal(newer.data.project.revision,3)
+        assert.equal((await req(path,"PUT",first)).status,409)
+        assert.deepEqual((await req(path)).data.project.circuit,make("edit B"))
+    } finally {await new Promise(r=>server.close(r))}
 })

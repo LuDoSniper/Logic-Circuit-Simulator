@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.6.1",
+    "date": "2026-12-02",
+    "title": "Ordre des bits des bus",
+    "changes": [
+      {
+        "kind": "fix",
+        "text": "Les ports en mode Bus permettent aussi d’inverser réellement les bits entre l’interface externe et le circuit interne. Les tests tiennent compte de cet ordre.",
+        "en": "Compact bus ports can reverse actual bit mapping between the external interface and internal circuit. Tests account for the mapping."
+      }
+    ]
+  },
+  {
     "version": "0.6.0",
     "date": "2026-12-02",
     "title": "Éditeur de composants et suivi des versions",

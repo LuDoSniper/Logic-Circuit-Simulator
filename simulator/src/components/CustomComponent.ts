@@ -1,6 +1,6 @@
 import * as t from "io-ts"
-import { ComponentDocumentation, circuitSignature, defaultDocumentation } from "../CustomComponentTesting"
-import { ExternalPinLayout, SymbolSize, minimumSymbolSize, snapSymbolSize, fitSymbolCaption, SymbolColor, symbolColorPalette, resolveSymbolColor, symbolTintOpacity, pinLaneSpacing, type PinBitOrder } from "../ExternalPinLayout"
+import { ComponentDocumentation, componentTestSignature, defaultDocumentation } from "../CustomComponentTesting"
+import { ExternalPinLayout, SymbolSize, minimumSymbolSize, snapSymbolSize, fitSymbolCaption, SymbolColor, symbolColorPalette, resolveSymbolColor, symbolTintOpacity, pinLaneSpacing, isReversedBusPort, mapBusLanes, type PinBitOrder } from "../ExternalPinLayout"
 import { ComponentFactory } from "../ComponentFactory"
 import { ComponentList } from "../ComponentList"
 import { LogicEditor } from "../LogicEditor"
@@ -28,6 +28,7 @@ type CustomComponentNodeSpec = {
     numBits: number,
     bus?: boolean,
     bitOrder?: PinBitOrder,
+    busBitOrder?: PinBitOrder,
     sourcePos: [number, number],
     sourceRepr: Record<string, unknown>,
 }
@@ -148,7 +149,7 @@ export class CustomComponentDef {
         for (const entry of this.pinLayout ?? []) {
             const pin = byId.get(entry.id)
             if (pin !== undefined && !assigned.has(entry.id)) {
-                ordered.push({ ...pin, orient: entry.side, bus: pin.numBits > 1 && entry.bus === true, bitOrder: pin.numBits > 1 ? entry.bitOrder : undefined })
+                ordered.push({ ...pin, orient: entry.side, bus: pin.numBits > 1 && entry.bus === true, bitOrder: pin.numBits > 1 ? entry.bitOrder : undefined, busBitOrder: pin.numBits > 1 ? entry.busBitOrder : undefined })
                 assigned.add(entry.id)
             }
         }
@@ -479,7 +480,7 @@ export class CustomComponent extends ComponentBase<CustomComponentRepr, LogicVal
                 // editing state, so we just skip the rest
                 break
             }
-            inputComp.setValue(ArrayFillUsing(i => this.inputs._all[bitOffset + i].value, numBits))
+            inputComp.setValue(mapBusLanes(ArrayFillUsing(i => this.inputs._all[bitOffset + i].value, numBits), isReversedBusPort(this.customDef.pinLayout,inputComp.ref)))
             inputComp.propagateCurrentValue()
             bitOffset += numBits
         }
@@ -487,7 +488,7 @@ export class CustomComponent extends ComponentBase<CustomComponentRepr, LogicVal
 
         const outputs: LogicValue[] = []
         for (const outputComp of this._subcircuitOutputs) {
-            outputs.push(...outputComp.value)
+            outputs.push(...mapBusLanes(outputComp.value,isReversedBusPort(this.customDef.pinLayout,outputComp.ref)))
         }
         return outputs
     }
@@ -507,7 +508,7 @@ export class CustomComponent extends ComponentBase<CustomComponentRepr, LogicVal
             body.append(description)
         }
         const truth = doc.truth
-        if (doc.showTruth && truth !== undefined && truth.signature === circuitSignature(this.customDef.circuit, id => this.editor.factory.getCustomDef(id)?.circuit)) {
+        if (doc.showTruth && truth !== undefined && truth.signature === componentTestSignature(this.customDef.circuit, id => this.editor.factory.getCustomDef(id), this.customDef.pinLayout)) {
             const wrap = document.createElement("div")
             wrap.className = "custom-tooltip-truth"
             const table = document.createElement("table")

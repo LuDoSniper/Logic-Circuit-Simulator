@@ -1,7 +1,7 @@
 import * as t from "io-ts"
 
 // A standalone codec: importing persistence must not initialize circuit components.
-export const ExternalPinLayout = t.array(t.intersection([t.type({ id: t.string, side: t.keyof({ n: null, e: null, s: null, w: null }) }), t.partial({ bus: t.boolean, bitOrder: t.keyof({ "lsb-first": null, "msb-first": null }) })]))
+export const ExternalPinLayout = t.array(t.intersection([t.type({ id: t.string, side: t.keyof({ n: null, e: null, s: null, w: null }) }), t.partial({ bus: t.boolean, bitOrder: t.keyof({ "lsb-first": null, "msb-first": null }), busBitOrder: t.keyof({ "lsb-first": null, "msb-first": null }) })]))
 export type ExternalPinLayout = t.TypeOf<typeof ExternalPinLayout>
 
 const GridDimension = new t.Type<number,number,unknown>("GridDimension",
@@ -63,4 +63,14 @@ export function pinBitAtSlot(slot: number, width: number, side: PinSide, order?:
 /** Signed spacing for the native group constructors, preserving lane indices. */
 export function pinLaneSpacing(side: PinSide, spacing: number, order?: PinBitOrder): number {
     return effectiveBitOrder(side,order) === effectiveBitOrder(side) ? spacing : -spacing
+}
+
+/** Compact buses have no physical pin order: this setting maps external lanes to internal bits. */
+export function isReversedBusPort(layout: ExternalPinLayout | undefined, id: string | undefined): boolean {
+    const pin = layout?.find(entry => entry.id === id)
+    return pin?.bus === true && pin.busBitOrder === "msb-first"
+}
+export function mapBusLanes<T>(values: readonly T[], reversed: boolean): T[] {
+    const result = Array.from(values)
+    return reversed ? result.reverse() : result
 }

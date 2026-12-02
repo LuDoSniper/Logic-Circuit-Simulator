@@ -1,4 +1,5 @@
 import * as t from "io-ts"
+import { isReversedBusPort, type ExternalPinLayout } from "./ExternalPinLayout"
 
 const Port = t.type({ id: t.string, name: t.string, bits: t.number })
 const Truth = t.type({ signature: t.string, inputs: t.array(Port), outputs: t.array(Port), rows: t.array(t.array(t.string)) })
@@ -48,7 +49,7 @@ function canonical(value: unknown): string {
     }
     return JSON.stringify(value) ?? "null"
 }
-export function circuitSignature(circuit: CircuitShape, dependency: (id: string) => CircuitShape | undefined, seen = new Set<string>()): string {
+export function circuitSignature(circuit: CircuitShape, dependency: (id: string) => CircuitShape | undefined, seen = new Set<string>(), layout?: ExternalPinLayout, dependencyLayout?: (id: string) => ExternalPinLayout | undefined): string {
     const components = Object.fromEntries(Object.entries(circuit.components ?? {}).map(([id, repr]) => {
         const copy = { ...repr }
         delete copy.ref
@@ -70,9 +71,13 @@ export function circuitSignature(circuit: CircuitShape, dependency: (id: string)
         const id = repr.type.slice(7)
         if (seen.has(id) || Object.prototype.hasOwnProperty.call(dependencies,id)) continue
         const def = dependency(id)
-        if (def !== undefined) dependencies[id] = circuitSignature(def, dependency, new Set([...seen,id]))
+        if (def !== undefined) dependencies[id] = circuitSignature(def, dependency, new Set([...seen,id]),dependencyLayout?.(id),dependencyLayout)
     }
-    return canonical({ components, wires, dependencies })
+    const reversedBusPorts = Object.keys(components).filter(id => isReversedBusPort(layout,id)).sort()
+    return canonical({ components, wires, dependencies, ...(reversedBusPorts.length ? {reversedBusPorts} : {}) })
+}
+export function componentTestSignature(circuit: CircuitShape, dependency: (id: string) => {circuit:CircuitShape,pinLayout?:ExternalPinLayout} | undefined, layout?: ExternalPinLayout): string {
+    return circuitSignature(circuit,id=>dependency(id)?.circuit,new Set<string>(),layout,id=>dependency(id)?.pinLayout)
 }
 export function makeTruthInputs(ports: readonly TestPort[], row: number): string[] {
     let remaining = ports.reduce((sum, p) => sum + p.bits, 0)

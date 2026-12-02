@@ -25,23 +25,40 @@
         process.exit(1)
     }
 
+    const info = buildInfo()
     if (dist) {
         console.log("Building dist bundle")
-        await build(true)
+        await build(true,info)
     }
 
     if (dev) {
         console.log("Building dev bundle")
-        const res = await build(false)
+        await build(false,info)
     }
+    const fs = require("fs")
+    fs.writeFileSync("simulator/lib/build-info.json.tmp",JSON.stringify(info,null,2)+"\n")
+    fs.renameSync("simulator/lib/build-info.json.tmp","simulator/lib/build-info.json")
 
-})()
+})().catch(err => { console.error(err); process.exitCode = 1 })
+
+function buildInfo() {
+    const {execFileSync} = require("child_process")
+    const releases = require("../releases.json")
+    if (!Array.isArray(releases) || !releases.length || !/^\\d+\\.\\d+\\.\\d+$/.test(releases[0].version)) throw new Error("Missing valid Logica release")
+    let commit = null, dirty = false
+    try {
+        const sha = execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim()
+        if (/^[0-9a-f]{40}$/.test(sha)) commit = sha
+        dirty = execFileSync("git",["status","--porcelain","--untracked-files=no"],{encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim().length > 0
+    } catch {}
+    return {version:releases[0].version,commit,dirty,builtAt:new Date().toISOString(),releases}
+}
 
 /**
  * @param {boolean} dist 
  * @returns {Promise<string>}
  */
-async function build(dist) {
+async function build(dist, info) {
 
     const minify = dist
     const suffix = dist ? "" : "-dev"
@@ -56,6 +73,7 @@ async function build(dist) {
         .build({
             minify,
             keepNames: true,
+            define: { __LOGICA_BUILD_INFO__: JSON.stringify(info) },
             bundle: true,
             sourcemap: true,
             loader: {

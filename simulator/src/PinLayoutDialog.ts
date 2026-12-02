@@ -1,8 +1,9 @@
 import type { CustomComponent, CustomComponentDef } from "./components/CustomComponent"
-import { type ExternalPinLayout, type SymbolSize, snapSymbolSize, fitSymbolCaption, symbolColorPalette, symbolTintOpacity } from "./ExternalPinLayout"
+import { type ExternalPinLayout, type SymbolSize, snapSymbolSize, fitSymbolCaption, symbolColorPalette, symbolTintOpacity, effectiveBitOrder, pinBitAtSlot, type PinBitOrder } from "./ExternalPinLayout"
 import { Serialization } from "./Serialization"
 import type { Orientation } from "./utils"
 import { useCompact } from "./drawutils"
+import { getLang } from "./strings"
 
 const sides: Orientation[] = ["w", "n", "e", "s"]
 const sideLabels: Record<Orientation, string> = { w: "Left / Gauche", n: "Top / Haut", e: "Right / Droite", s: "Bottom / Bas" }
@@ -34,7 +35,7 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
     const heading = document.createElement("h2")
     heading.textContent = root.customDef.caption
     const hint = document.createElement("p")
-    hint.textContent = "Glissez les broches pour les déplacer. Pour chaque port multibits, choisissez une broche de bus unique ou des broches individuelles."
+    hint.textContent = getLang() === "fr" ? "Glissez les broches pour les déplacer. Pour chaque port multibits, choisissez Bus ou Bits, puis l’ordre des bits." : "Drag ports to move them. For each multi-bit port, choose Bus or Bits, then the bit order."
     headingGroup.append(eyebrow, heading, hint)
     const status = document.createElement("p")
     status.className = "pin-layout-status"
@@ -433,7 +434,7 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
         heightInput.value = String(def.gridHeight)
         automaticSize.disabled = draftSize === undefined
         dropHint.textContent = "Taille : " + def.gridWidth + " × " + def.gridHeight + " cases. Glissez les bordures ou les angles pour redimensionner."
-        allEntries = pins.map(pin => ({ id: pin.id, side: pin.orient, ...(pin.bus ? { bus: true } : {}) }))
+        allEntries = pins.map(pin => ({ id: pin.id, side: pin.orient, ...(pin.bus ? { bus: true } : {}), ...(pin.bitOrder === undefined ? {} : { bitOrder: pin.bitOrder }) }))
         groups.replaceChildren()
         for (const side of sides) {
             const group = document.createElement("section")
@@ -503,6 +504,23 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
                     bus.setAttribute("aria-label",pin.name + " : " + bus.title)
                     bus.setAttribute("aria-pressed",String(!!pin.bus))
                     row.append(bus)
+                    if (!pin.bus) {
+                        const order = effectiveBitOrder(side,pin.bitOrder)
+                        const first = pinBitAtSlot(0,pin.numBits,side,order)
+                        const last = pinBitAtSlot(pin.numBits-1,pin.numBits,side,order)
+                        const orderButton = button(first + " → " + last, () => {
+                            const next: PinBitOrder = order === "lsb-first" ? "msb-first" : "lsb-first"
+                            draft = allEntries.map(entry => entry.id === pin.id ? { ...entry, bitOrder: next } : entry)
+                            render()
+                        })
+                        orderButton.className = "pin-bit-order"
+                        const fr = getLang() === "fr"
+                        const vertical = side === "w" || side === "e"
+                        const direction = vertical ? (fr ? "haut → bas" : "top → bottom") : (fr ? "gauche → droite" : "left → right")
+                        orderButton.title = (fr ? "Ordre des bits (" : "Bit order (") + direction + ") : " + first + " → " + last + (fr ? ". Cliquer pour inverser." : ". Click to reverse.")
+                        orderButton.setAttribute("aria-label",pin.name + " : " + orderButton.title)
+                        row.append(orderButton)
+                    }
                 }
                 row.append(select, up, down)
                 group.append(row)
@@ -559,7 +577,15 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
                 shape("line", { x1: bx - 12 * dx, y1: by - 12 * dy, x2: bx, y2: by, stroke: color, "stroke-width": pin.bus ? 4 : 2 }, undefined, group)
                 shape("circle", { cx: bx, cy: by, r: 9, fill: color, "fill-opacity": .13, class: "pin-preview-hit" }, undefined, group)
                 if (pin.bus) shape("rect", { x: bx-4, y: by-4, width: 8, height: 8, rx: 1, fill: color }, undefined, group)
-                else shape("circle", { cx: bx, cy: by, r: 3, fill: color }, undefined, group)
+                else {
+                    const dot = shape("circle", { cx: bx, cy: by, r: 3, fill: color }, undefined, group)
+                    if (pin.numBits > 1) {
+                        const bit = pinBitAtSlot(i,pin.numBits,pin.orient,pin.bitOrder)
+                        shape("title",{},pin.name + "[" + bit + "]",dot)
+                        // Index beside the terminal, just inside the symbol border.
+                        shape("text",{x:bx-dx*19,y:by-dy*19,fill:"currentColor","font-size":9,"text-anchor":"middle","dominant-baseline":"middle","pointer-events":"none"},String(bit),group)
+                    }
+                }
             }
             group.addEventListener("pointerdown", e => startDrag(e, pin.id, label))
             const tx = px + dx * 8, ty = py + dy * 9

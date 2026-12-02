@@ -1,6 +1,6 @@
 import * as t from "io-ts"
 import { ComponentDocumentation, circuitSignature, defaultDocumentation } from "../CustomComponentTesting"
-import { ExternalPinLayout, SymbolSize, minimumSymbolSize, snapSymbolSize, fitSymbolCaption, SymbolColor, symbolColorPalette, resolveSymbolColor, symbolTintOpacity } from "../ExternalPinLayout"
+import { ExternalPinLayout, SymbolSize, minimumSymbolSize, snapSymbolSize, fitSymbolCaption, SymbolColor, symbolColorPalette, resolveSymbolColor, symbolTintOpacity, pinLaneSpacing, type PinBitOrder } from "../ExternalPinLayout"
 import { ComponentFactory } from "../ComponentFactory"
 import { ComponentList } from "../ComponentList"
 import { LogicEditor } from "../LogicEditor"
@@ -10,7 +10,7 @@ import { SVGRenderingContext } from "../SVGRenderingContext"
 import { Serialization } from "../Serialization"
 import { TestSuites } from "../TestSuite"
 import { UIPermissions } from "../UIPermissions"
-import { COLOR_COMPONENT_BORDER, TextVAlign, fillTextVAlign } from "../drawutils"
+import { COLOR_COMPONENT_BORDER, TextVAlign, fillTextVAlign, useCompact } from "../drawutils"
 import { b, div, mods, span, style, tooltipContent } from "../htmlgen"
 import { S, getLang } from "../strings"
 import { ArrayFillUsing, ArrayFillWith, InteractionResult, LogicValue, Orientation, Orientations, ParentType, isArray, isString, typeOrUndefined, validateJson } from "../utils"
@@ -27,6 +27,7 @@ type CustomComponentNodeSpec = {
     orient: Orientation,
     numBits: number,
     bus?: boolean,
+    bitOrder?: PinBitOrder,
     sourcePos: [number, number],
     sourceRepr: Record<string, unknown>,
 }
@@ -147,7 +148,7 @@ export class CustomComponentDef {
         for (const entry of this.pinLayout ?? []) {
             const pin = byId.get(entry.id)
             if (pin !== undefined && !assigned.has(entry.id)) {
-                ordered.push({ ...pin, orient: entry.side, bus: pin.numBits > 1 && entry.bus === true })
+                ordered.push({ ...pin, orient: entry.side, bus: pin.numBits > 1 && entry.bus === true, bitOrder: pin.numBits > 1 ? entry.bitOrder : undefined })
                 assigned.add(entry.id)
             }
         }
@@ -313,11 +314,12 @@ export class CustomComponentDef {
                 for (const spec of this.insOuts) {
                     const { pin, x, y } = positions.get(spec.id)!
                     const { orient, numBits } = pin
+                    const spacing = pin.bus ? 0 : pinLaneSpacing(orient, useCompact(numBits) ? 1 : 2, pin.bitOrder)
                     const desc: NodeDesc | NodeGroupDesc<NodeDesc> = numBits === 1
                         ? [x, y, orient]
                         : Orientation.isVertical(orient)
-                            ? groupHorizontal(orient, x, y, numBits, pin.bus ? 0 : undefined)
-                            : groupVertical(orient, x, y, numBits, pin.bus ? 0 : undefined)
+                            ? groupHorizontal(orient, x, y, numBits, spacing)
+                            : groupVertical(orient, x, y, numBits, spacing)
                     ;(spec.isIn ? ins : outs)[spec.name] = desc
                 }
                 return { ins, outs }

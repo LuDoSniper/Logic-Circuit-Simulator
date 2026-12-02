@@ -1161,20 +1161,24 @@ export abstract class ComponentBase<
         const first = group.nodes[0]
         const last = group.nodes[group.nodes.length - 1]
         const beforeAfterMargin = 2
+        const minX = Math.min(first.posXInParentTransform,last.posXInParentTransform)
+        const maxX = Math.max(first.posXInParentTransform,last.posXInParentTransform)
+        const minY = Math.min(first.posYInParentTransform,last.posYInParentTransform)
+        const maxY = Math.max(first.posYInParentTransform,last.posYInParentTransform)
 
         g.beginPath()
         switch (group.orient) {
             case "e":
-                g.rect(bounds.right - groupWidth, first.posYInParentTransform - beforeAfterMargin, groupWidth, last.posYInParentTransform - first.posYInParentTransform + 2 * beforeAfterMargin)
+                g.rect(bounds.right - groupWidth, minY - beforeAfterMargin, groupWidth, maxY - minY + 2 * beforeAfterMargin)
                 break
             case "w":
-                g.rect(bounds.left, first.posYInParentTransform - beforeAfterMargin, groupWidth, last.posYInParentTransform - first.posYInParentTransform + 2 * beforeAfterMargin)
+                g.rect(bounds.left, minY - beforeAfterMargin, groupWidth, maxY - minY + 2 * beforeAfterMargin)
                 break
             case "n":
-                g.rect(last.posXInParentTransform - beforeAfterMargin, bounds.top, first.posXInParentTransform - last.posXInParentTransform + 2 * beforeAfterMargin, groupWidth)
+                g.rect(minX - beforeAfterMargin, bounds.top, maxX - minX + 2 * beforeAfterMargin, groupWidth)
                 break
             case "s":
-                g.rect(last.posXInParentTransform - beforeAfterMargin, bounds.bottom - groupWidth, first.posXInParentTransform - last.posXInParentTransform + 2 * beforeAfterMargin, groupWidth)
+                g.rect(minX - beforeAfterMargin, bounds.bottom - groupWidth, maxX - minX + 2 * beforeAfterMargin, groupWidth)
                 break
         }
 

@@ -201,3 +201,22 @@ test("group resize hit areas and fixed opposite edges", () => {
     assert.deepEqual(resizeRectangle(rect,[1,0],-100,0,10,20),{posX:70,posY:100,width:20,height:60})
     assert.deepEqual(rect,{posX:100,posY:100,width:80,height:60})
 })
+
+import { effectiveBitOrder, pinBitAtSlot, pinLaneSpacing } from "../simulator/src/ExternalPinLayout.ts"
+test("expanded custom ports can reverse physical order independently of logical lanes", () => {
+    for (const side of ["w","e","n","s"]) {
+        for (const width of [2,8,32]) {
+            for (const order of ["lsb-first","msb-first",undefined]) {
+                const spacing = pinLaneSpacing(side,2,order)
+                const coords = Array.from({length:width},(_,i) => ({bit:i,coord:(side==="w"||side==="e"?1:-1)*spacing*(i-(width-1)/2)}))
+                coords.sort((a,b)=>a.coord-b.coord)
+                assert.deepEqual(coords.map(v=>v.bit),Array.from({length:width},(_,i)=>pinBitAtSlot(i,width,side,order)))
+            }
+        }
+        assert.equal(pinLaneSpacing(side,0,"msb-first")===0,true)
+    }
+    assert.equal(effectiveBitOrder("w"),"lsb-first")
+    assert.equal(effectiveBitOrder("n"),"msb-first")
+    assert.equal(ExternalPinLayout.decode([{id:"A",side:"w",bitOrder:"msb-first"}])._tag,"Right")
+    assert.equal(ExternalPinLayout.decode([{id:"A",side:"w",bitOrder:"bad"}])._tag,"Left")
+})

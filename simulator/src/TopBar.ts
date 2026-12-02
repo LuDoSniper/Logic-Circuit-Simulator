@@ -1,4 +1,5 @@
 import { LogicEditor, PointerAction } from "./LogicEditor"
+import { buildInfo, openReleaseDialog } from "./ReleaseInfo"
 import { TimelineState } from "./Timeline"
 import { UndoState } from "./UndoManager"
 import { CustomComponentDef } from "./components/CustomComponent"
@@ -211,6 +212,13 @@ export class TopBar {
             })
             refresh()
             this.root.append(themeButton)
+            const releaseButton = document.createElement("button")
+            releaseButton.type = "button"
+            releaseButton.className = "logica-version-button"
+            releaseButton.textContent = "v" + buildInfo.version
+            releaseButton.title = (getLang() === "fr" ? "Version et nouveautés — " : "Version and changelog — ") + (buildInfo.commit?.slice(0,8) ?? "local")
+            releaseButton.addEventListener("click", () => openReleaseDialog(editor))
+            this.root.append(releaseButton)
             if (!editor.noLoadSave) {
                 const library = document.createElement("button")
                 library.type = "button"

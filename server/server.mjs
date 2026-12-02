@@ -2,7 +2,7 @@ import http from "node:http"
 import { DatabaseSync } from "node:sqlite"
 import { randomBytes, randomUUID, createHash, scrypt, timingSafeEqual } from "node:crypto"
 import { promisify } from "node:util"
-import { mkdirSync, createReadStream, statSync } from "node:fs"
+import { mkdirSync, createReadStream, statSync, readFileSync } from "node:fs"
 import { dirname, resolve, extname } from "node:path"
 import { fileURLToPath } from "node:url"
 
@@ -206,6 +206,14 @@ export function createServer({ dbPath = process.env.LOGIC_DB || resolve(root, "d
     function staticFile(req,res,path) {
         if (!["GET","HEAD"].includes(req.method)) throw fail(405,"Méthode non autorisée.")
         if (path === "/") path = "/index.html"
+        // Build metadata is public and contains no credentials or deployment settings.
+        if (path === "/simulator/lib/build-info.json") {
+            let data
+            try { data = readFileSync(resolve(root,"simulator/lib/build-info.json")) } catch { throw fail(404,"Build metadata unavailable.") }
+            res.writeHead(200,{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","Content-Length":data.length})
+            res.end(req.method === "HEAD" ? undefined : data)
+            return
+        }
         // Never serve the repository root, server source, database, or dotfiles.
         if (!/^\/(?:index(?:-dist)?\.html|favicon\.(?:svg|ico)|apple-touch-icon\.png|simulator\/lib\/bundle(?:-dev)?\.js(?:\.map)?|samples\/[a-zA-Z0-9_./-]+|vendor\/[a-zA-Z0-9_./-]+)$/.test(path) || path.split("/").some(part => part === ".." || part.startsWith("."))) throw fail(404,"Not found.")
         const file = resolve(root,"."+path)

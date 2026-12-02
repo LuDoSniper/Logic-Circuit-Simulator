@@ -54,3 +54,20 @@ test("registration, session, project isolation, revisions, logout and CSRF", asy
         assert.equal((await req("/data/logic.sqlite")).status,404)
     } finally { await new Promise(r => server.close(r)) }
 })
+
+
+test("public build metadata identifies the built code and is not cached", async () => {
+    const server = createServer({dbPath:":memory:",secure:false})
+    await new Promise(r=>server.listen(0,"127.0.0.1",r))
+    try {
+        const res = await fetch("http://127.0.0.1:"+server.address().port+"/simulator/lib/build-info.json")
+        assert.equal(res.headers.get("cache-control"),"no-store")
+        if (res.status === 200) {
+            const info = await res.json()
+            assert.match(info.version,/^\d+\.\d+\.\d+$/)
+            assert.ok(info.commit === null || /^[a-f0-9]{40}$/.test(info.commit))
+            assert.ok(Number.isFinite(Date.parse(info.builtAt)))
+            assert.equal(info.releases[0].version,info.version)
+        } else assert.equal(res.status,404)
+    } finally { await new Promise(r=>server.close(r)) }
+})

@@ -1,0 +1,34 @@
+[
+  {
+    "version": "0.6.0",
+    "date": "2026-12-02",
+    "title": "Éditeur de composants et suivi des versions",
+    "changes": [
+      {
+        "kind": "feature",
+        "text": "Ordre physique des bits configurable par port multibit dans l’éditeur d’apparence (0 → 7 ou 7 → 0).",
+        "en": "Configurable physical bit order for each multi-bit port in the appearance editor."
+      },
+      {
+        "kind": "feature",
+        "text": "Redimensionnement des groupes par leurs bords et angles.",
+        "en": "Resize groups using edges and corners."
+      },
+      {
+        "kind": "feature",
+        "text": "Version du bundle, commit et historique des changements accessibles depuis la barre d’outils.",
+        "en": "Bundle version, commit and changelog accessible from the toolbar."
+      },
+      {
+        "kind": "fix",
+        "text": "Tests de développement séquentiels, export direct des composants et correction des imports au démarrage.",
+        "en": "Sequential development tests, direct component export and startup import fix."
+      },
+      {
+        "kind": "feature",
+        "text": "Sondes traversantes, constantes multibits modifiables, collage des câbles et centrage automatique.",
+        "en": "Pass-through probes, editable multi-bit constants, wire paste and automatic framing."
+      }
+    ]
+  }
+]

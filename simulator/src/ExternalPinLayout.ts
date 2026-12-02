@@ -1,7 +1,7 @@
 import * as t from "io-ts"
 
 // A standalone codec: importing persistence must not initialize circuit components.
-export const ExternalPinLayout = t.array(t.intersection([t.type({ id: t.string, side: t.keyof({ n: null, e: null, s: null, w: null }) }), t.partial({ bus: t.boolean })]))
+export const ExternalPinLayout = t.array(t.intersection([t.type({ id: t.string, side: t.keyof({ n: null, e: null, s: null, w: null }) }), t.partial({ bus: t.boolean, bitOrder: t.keyof({ "lsb-first": null, "msb-first": null }) })]))
 export type ExternalPinLayout = t.TypeOf<typeof ExternalPinLayout>
 
 const GridDimension = new t.Type<number,number,unknown>("GridDimension",
@@ -48,4 +48,19 @@ export const symbolTintOpacity = 0.28
 // undefined inherits the definition; null explicitly disables its color.
 export function resolveSymbolColor(defaultColor: string | undefined, override: string | null | undefined): string | undefined {
     return override === undefined ? defaultColor : override ?? undefined
+}
+
+export type PinBitOrder = "lsb-first" | "msb-first"
+export type PinSide = ExternalPinLayout[number]["side"]
+/** Physical first means top on left/right, left on top/bottom. Preserve legacy layouts. */
+export function effectiveBitOrder(side: PinSide, order?: PinBitOrder): PinBitOrder {
+    return order ?? (side === "w" || side === "e" ? "lsb-first" : "msb-first")
+}
+/** Logical bit at a physical slot (top-to-bottom or left-to-right). */
+export function pinBitAtSlot(slot: number, width: number, side: PinSide, order?: PinBitOrder): number {
+    return effectiveBitOrder(side,order) === "lsb-first" ? slot : width-1-slot
+}
+/** Signed spacing for the native group constructors, preserving lane indices. */
+export function pinLaneSpacing(side: PinSide, spacing: number, order?: PinBitOrder): number {
+    return effectiveBitOrder(side,order) === effectiveBitOrder(side) ? spacing : -spacing
 }

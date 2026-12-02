@@ -1261,3 +1261,5 @@ svg text {
 .bus-value-binary { font-family:ui-monospace,Consolas,monospace; font-weight:650; font-size:15px; letter-spacing:.06em; font-variant-numeric:tabular-nums; overflow-wrap:anywhere; }
 .bus-value-destination { border-top:1px solid var(--edge); padding-top:4px; font-size:11px; }
 .bus-value-order { font-size:10px; opacity:.7; }
+
+#logicEditorRoot .pin-layout-row .pin-bit-order { width:auto; min-width:48px; padding:3px 5px; font-size:11px; font-variant-numeric:tabular-nums; white-space:nowrap; }

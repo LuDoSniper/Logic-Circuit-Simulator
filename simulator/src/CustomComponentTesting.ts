@@ -1,5 +1,5 @@
 import * as t from "io-ts"
-import { isReversedBusPort, type ExternalPinLayout } from "./ExternalPinLayout"
+import type { ExternalPinLayout } from "./ExternalPinLayout"
 
 const Port = t.type({ id: t.string, name: t.string, bits: t.number })
 const Truth = t.type({ signature: t.string, inputs: t.array(Port), outputs: t.array(Port), rows: t.array(t.array(t.string)) })
@@ -73,7 +73,10 @@ export function circuitSignature(circuit: CircuitShape, dependency: (id: string)
         const def = dependency(id)
         if (def !== undefined) dependencies[id] = circuitSignature(def, dependency, new Set([...seen,id]),dependencyLayout?.(id),dependencyLayout)
     }
-    const reversedBusPorts = Object.keys(components).filter(id => isReversedBusPort(layout,id)).sort()
+    const reversedBusPorts = Object.keys(components).filter(id => {
+        const pin = layout?.find(entry => entry.id === id)
+        return pin?.bus === true && pin.busBitOrder === "msb-first"
+    }).sort()
     return canonical({ components, wires, dependencies, ...(reversedBusPorts.length ? {reversedBusPorts} : {}) })
 }
 export function componentTestSignature(circuit: CircuitShape, dependency: (id: string) => {circuit:CircuitShape,pinLayout?:ExternalPinLayout} | undefined, layout?: ExternalPinLayout): string {

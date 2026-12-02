@@ -44,7 +44,7 @@
 function buildInfo() {
     const {execFileSync} = require("child_process")
     const releases = require("../releases.json")
-    if (!Array.isArray(releases) || !releases.length || !/^\\d+\\.\\d+\\.\\d+$/.test(releases[0].version)) throw new Error("Missing valid Logica release")
+    if (!Array.isArray(releases) || !releases.length || !/^[0-9]+[.][0-9]+[.][0-9]+$/.test(releases[0].version)) throw new Error("Missing valid Logica release")
     let commit = null, dirty = false
     try {
         const sha = execFileSync("git",["rev-parse","HEAD"],{encoding:"utf8",stdio:["ignore","pipe","ignore"]}).trim()

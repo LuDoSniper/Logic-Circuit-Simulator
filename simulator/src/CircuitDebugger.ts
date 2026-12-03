@@ -7,6 +7,7 @@ import { DrawZIndex } from "./drawutils"
 import { getLang } from "./strings"
 import { binarySignal, formatSignal, appendDebugSample, matchesBreakpoint, type DebugFormat, type DebugSample } from "./DebugSignals"
 
+export type DebugReplay = { root: DrawableParent, title: string, count: number, next: () => string | undefined, reset: () => DebugReplay }
 type Signal = { component: Component, nodes: readonly Node[], name: string }
 type Watch = { signal: Signal, trace: DebugSample[], target: string, value: string, row: HTMLElement }
 const tr = (fr: string, en: string) => getLang() === "fr" ? fr : en
@@ -59,6 +60,12 @@ function valueOf(s: Signal) { return binarySignal(s.nodes.map(n => n.value)) }
 /** Reads existing instances without switching editorRoot, reloading or saving. */
 export class CircuitDebugger {
     private root: DrawableParent
+    private base: DrawableParent
+    private replay: DebugReplay | undefined
+    private replayIndex = 0
+    private replayNext = el("button")
+    private replayReset = el("button")
+    private replayMessage = ""
     private panel: HTMLElement | undefined
     private navigation = el("div")
     private list = el("div")
@@ -84,12 +91,44 @@ export class CircuitDebugger {
     private lastTime = -1
     private stopped = false
 
-    public constructor(private readonly editor: LogicEditor) { this.root = editor }
+    public constructor(private readonly editor: LogicEditor) { this.root = this.base = editor }
     public get isOpen() { return this.panel !== undefined }
 
     public open(root: DrawableParent) {
+        if (this.replay) this.close()
+        this.base = this.editor
         if (!this.panel) this.mount()
         this.navigate(root)
+    }
+    public openReplay(replay: DebugReplay, runToFailure = true) {
+        this.close()
+        this.replay = replay
+        this.replayIndex = 0
+        this.replayMessage = replay.title
+        this.base = replay.root
+        this.mount()
+        this.navigate(replay.root)
+        if (runToFailure) {
+            for (let i=0; i<replay.count; i++) {
+                if (!this.nextReplay()) break
+            }
+        }
+        this.sample()
+    }
+    private nextReplay(): boolean {
+        if (!this.replay || this.replayIndex >= this.replay.count) return false
+        try {
+            const message = this.replay.next()
+            if (message === undefined) return false
+            this.replayIndex++
+            this.replayMessage = message
+            this.sample()
+            return true
+        } catch (error) {
+            this.replayMessage = String(error)
+            this.sample()
+            return false
+        }
     }
     public close() {
         if (this.raf !== undefined) cancelAnimationFrame(this.raf)
@@ -100,7 +139,10 @@ export class CircuitDebugger {
         this.rows = []
         this.displayed = []
         this.clock = undefined
-        this.root = this.editor
+        this.root = this.base = this.editor
+        this.replay = undefined
+        this.replayIndex = 0
+        this.replayMessage = ""
         this.lastTime = -1
         this.watchList.replaceChildren()
         this.history.replaceChildren()
@@ -127,6 +169,14 @@ export class CircuitDebugger {
             this.sample()
         })
         this.clockButton = button(tr("Front CLK", "Clock edge"), () => this.stepClock())
+        this.replayNext = button(tr("Cas suivant","Next case"), () => { this.nextReplay() })
+        this.replayReset = button(tr("Recommencer","Restart"), () => {
+            if (!this.replay) return
+            try { this.openReplay(this.replay.reset(),false) }
+            catch (error) { this.notice.textContent = String(error) }
+        })
+        this.replayNext.hidden = this.replayReset.hidden = !this.replay
+        this.pauseButton.hidden = this.stepButton.hidden = this.clockButton.hidden = !!this.replay
         const format = el("select")
         for (const [v, n] of [["bin","BIN"],["hex","HEX"],["unsigned","UINT"],["signed","INT"]] as const) {
             const option = el("option",n); option.value = v; format.append(option)
@@ -134,7 +184,7 @@ export class CircuitDebugger {
         format.value = this.format
         format.addEventListener("change", () => { this.format = format.value as DebugFormat; this.sample() })
         const tools = el("div"); tools.className = "debug-tools"
-        tools.append(this.pauseButton, this.stepButton, this.clockButton, format,
+        tools.append(this.pauseButton, this.stepButton, this.clockButton, this.replayNext, this.replayReset, format,
             button(tr("Effacer traces","Clear traces"), () => { this.watches.forEach(w => w.trace.length = 0); this.sample() }),
             button("−", () => { this.zoom = Math.max(.25, this.zoom / 1.4); this.draw() }),
             button("+", () => { this.zoom = Math.min(4, this.zoom * 1.4); this.draw() }))
@@ -172,7 +222,7 @@ export class CircuitDebugger {
         const chain: CustomComponent[] = []
         let p = root
         while (p instanceof CustomComponent) { chain.unshift(p); p = p.parent }
-        this.navigation.append(button(tr("Circuit principal","Main circuit"), () => this.navigate(this.editor)))
+        this.navigation.append(button(this.replay ? tr("Copie de test","Test copy") : tr("Circuit principal","Main circuit"), () => this.navigate(this.base)))
         for (const comp of chain) this.navigation.append(el("span","›"),button(label(comp), () => this.navigate(comp)))
         this.renderComponents()
         this.sample()
@@ -196,7 +246,7 @@ export class CircuitDebugger {
                 const value = el("code",formatSignal(valueOf(s),this.format))
                 this.rows.push({signal:s,value})
                 row.append(el("span",s.name), value, button("+ Watch", () => this.addWatch(s)))
-                if (s.nodes.length === 1) row.append(button("CLK", () => {
+                if (!this.replay && s.nodes.length === 1) row.append(button("CLK", () => {
                     this.clock = s
                     this.clockLabel.textContent = "CLK: "+pathOf(comp)+" / "+s.name
                     this.sample()
@@ -212,6 +262,7 @@ export class CircuitDebugger {
         const row = el("div"); row.className = "debug-watch-row"
         const watch: Watch = {signal,trace:[],target:"",value:"",row}
         const condition = el("input")
+        condition.hidden = !!this.replay
         condition.placeholder = tr("Arrêt = valeur binaire","Break = binary value")
         condition.title = tr("Suspend lors d’une transition vers cette valeur (0, 1, ?, Z).","Pause on transition to this value (0, 1, ?, Z).")
         condition.addEventListener("input", () => {
@@ -251,11 +302,11 @@ export class CircuitDebugger {
     public sample() {
         if (!this.panel) return
         if (this.root instanceof CustomComponent && !alive(this.root)) {
-            this.navigate(this.editor)
+            this.navigate(this.base)
             return
         }
         const t = this.editor.timeline
-        const time = t.logicalTime()
+        const time = this.replay ? this.replayIndex : t.logicalTime()
         const current = [...this.root.components.all()]
         if (current.length !== this.displayed.length || current.some((c,i) => c !== this.displayed[i])) this.renderComponents()
         if (time < this.lastTime) this.watches.forEach(w => { w.trace.length = 0; w.value = "" })
@@ -266,7 +317,7 @@ export class CircuitDebugger {
             const valid = alive(w.signal.component) && w.signal.nodes.every(n => n.isAlive)
             const v = valid ? valueOf(w.signal) : ""
             if (valid && !this.editor.runningTests) {
-                if (w.target && matchesBreakpoint(w.value || undefined,v,w.target)) {
+                if (!this.replay && w.target && matchesBreakpoint(w.value || undefined,v,w.target)) {
                     t.pause()
                     this.stopped = true
                     this.notice.textContent = tr("Point d’arrêt : ","Breakpoint: ")+pathOf(w.signal.component)+" / "+w.signal.name+" = "+v
@@ -277,7 +328,8 @@ export class CircuitDebugger {
             const valueNode = w.row.querySelector(".debug-watch-value")
             if (valueNode) valueNode.textContent = valid ? formatSignal(v,this.format) : tr("Instance supprimée","Instance removed")
         }
-        this.status.textContent = (t.isPaused ? tr("En pause","Paused") : tr("Active","Running"))+" · "+time+" ms"
+        this.status.textContent = this.replay ? tr("Copie isolée · cas ","Isolated copy · case ")+this.replayIndex+"/"+this.replay.count+" · "+this.replayMessage : (t.isPaused ? tr("En pause","Paused") : tr("Active","Running"))+" · "+time+" ms"
+        this.replayNext.disabled = !this.replay || this.replayIndex >= this.replay.count
         if (this.pauseButton) { this.pauseButton.textContent = t.isPaused ? tr("Reprendre","Resume") : "Pause"; this.pauseButton.disabled = this.editor.runningTests }
         if (this.stepButton) this.stepButton.disabled = !t.state.hasCallbacks || this.editor.runningTests
         if (this.clockButton) this.clockButton.disabled = !this.clock || !t.state.hasCallbacks || this.editor.runningTests
@@ -334,12 +386,12 @@ export class CircuitDebugger {
                 }
                 const marker=document.createElementNS(ns,"circle")
                 marker.setAttribute("cx",String(x(s.time))); marker.setAttribute("cy",String(yy)); marker.setAttribute("r","2.5"); marker.setAttribute("fill","currentColor")
-                const title=document.createElementNS(ns,"title");title.textContent=s.time+" ms · "+s.value;marker.append(title);svg.append(marker)
+                const title=document.createElementNS(ns,"title");title.textContent=s.time+(this.replay?" · ":" ms · ")+s.value;marker.append(title);svg.append(marker)
             })
             if(parts.length) parts.push("H "+right)
             line.setAttribute("d",parts.join(" "));line.setAttribute("fill","none");line.setAttribute("stroke","currentColor");line.setAttribute("stroke-width","1.5")
             svg.prepend(line);this.history.append(svg)
         }
-        this.history.append(el("small",start+" ms → "+end+" ms · "+tr("256 transitions max. par signal","256 transitions max. per signal")))
+        this.history.append(el("small",start+(this.replay?" → ":" ms → ")+end+(this.replay?" · ":" ms · ")+tr("256 transitions max. par signal","256 transitions max. per signal")))
     }
 }

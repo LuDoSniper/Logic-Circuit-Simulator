@@ -351,8 +351,19 @@ export class TestSuiteUI {
             })
         })
 
+        const debugButton = document.createElement("button")
+        debugButton.type = "button"
+        debugButton.textContent = "Debug"
+        debugButton.hidden = failed === undefined
+        debugButton.addEventListener("click", () => {
+            if (this.editor.runningTests) return
+            const root = this.editor.editorRoot
+            testCase.tryFixReferences(root.components)
+            this.editor.openCircuitDebugger(root)
+            this.editor.trySetInputsAndRecalc(testCase.in)
+        })
         return table(cls("testcase-table"),
-            thead(tr(th(s.SetInputs, setTheseInputsButton), th(s.WantedOutputs))),
+            thead(tr(th(s.SetInputs, setTheseInputsButton, debugButton), th(s.WantedOutputs))),
             tableBody
         ).render()
     }

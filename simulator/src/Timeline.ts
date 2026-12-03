@@ -161,6 +161,7 @@ export class Timeline {
     }
 
     private rescheduleNextIfNeeded() {
+        if (this.isPaused) return
         // schedules a timeout for the next wanted tick time
 
         if (this._sortedNextCallbackTimes.length === 0) {
@@ -237,7 +238,12 @@ export class Timeline {
 
         // use wrapHandler to do any recalc/redraws after
         // calling the handlers if necessary
-        this.editor.wrapHandler(runAllCallbacks)()
+        if (this.editor.debuggerActive) {
+            runAllCallbacks()
+            this.editor.recalcPropagateAndDrawIfNeeded(true)
+        } else {
+            this.editor.wrapHandler(runAllCallbacks)()
+        }
 
         // remove the time from the schedule
         delete this._schedule[wantedTime]

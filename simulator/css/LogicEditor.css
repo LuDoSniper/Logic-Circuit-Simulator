@@ -1277,3 +1277,30 @@ svg text {
 .logica-release-history article { border-top:1px solid var(--edge); padding-top:12px; margin-top:12px; }
 .logica-release-history h3 { margin:0 0 7px; font-size:15px; }
 .logica-release-history li { margin:8px 0; font-size:13px; }
+
+/* Live, non-modal debugger. The underlying editor remains interactive. */
+.logica-debugger { position:fixed; z-index:1000; right:12px; top:70px; bottom:12px; width:min(660px,calc(100vw - 24px)); overflow:auto; padding:12px; background:#fff; color:#20242a; border:1px solid #aeb8c4; border-radius:9px; box-shadow:0 6px 24px #0003; font:13px system-ui,sans-serif; }
+.dark .logica-debugger { background:#20252d; color:#e7edf5; border-color:#4b5563; }
+.logica-debugger header,.debug-tools,.debug-signal,.debug-watch-row { display:flex; align-items:center; gap:6px; flex-wrap:wrap; }
+.logica-debugger header { justify-content:space-between; margin-bottom:9px; }
+.logica-debugger button,.logica-debugger select,.logica-debugger input { font:inherit; color:inherit; background:transparent; border:1px solid #8794a5; border-radius:4px; padding:4px 7px; }
+.logica-debugger button { cursor:pointer; }
+.logica-debugger button:disabled { opacity:.45; cursor:default; }
+.logica-debugger input[type=search] { width:100%; box-sizing:border-box; margin:6px 0; }
+.debug-path { margin:8px 0; }
+.debug-status,.debug-notice { margin:4px 0; }
+.debug-notice { color:#b45309; overflow-wrap:anywhere; }
+.dark .debug-notice { color:#fbbf24; }
+.debug-canvas-scroll { max-height:40vh; min-height:80px; overflow:auto; border:1px solid #8794a5; margin-top:6px; }
+.debug-canvas-scroll canvas { display:block; }
+.debug-components { max-height:30vh; overflow:auto; }
+.debug-components details { padding:5px 0; border-bottom:1px solid #8794a555; }
+.debug-components summary { cursor:pointer; }
+.debug-signal { padding:3px 4px 3px 14px; }
+.debug-signal span,.debug-watch-row span { flex:1; min-width:90px; overflow-wrap:anywhere; }
+.debug-signal code,.debug-watch-value { font:12px monospace; color:inherit; overflow-wrap:anywhere; max-width:100%; }
+.debug-watch-row { border-bottom:1px solid #8794a555; padding:4px 0; }
+.debug-watch-row input { width:150px; }
+.debug-history svg { display:block; width:100%; color:#21855b; background:#8794a511; }
+.dark .debug-history svg { color:#6ee7b7; }
+.logica-debugger h4 { font-size:14px; margin:12px 0 6px; }

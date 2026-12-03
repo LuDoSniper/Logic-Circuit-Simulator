@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.6.3",
+    "date": "2026-12-03",
+    "title": "Débogage des instances",
+    "changes": [
+      {
+        "kind": "feature",
+        "text": "Inspecteur hiérarchique non destructif avec schéma vivant, surveillance de signaux, chronogrammes, points d’arrêt et contrôle de l’horloge.",
+        "en": "Non-destructive hierarchical live schematic inspector, signal watches, traces, breakpoints and clock stepping."
+      },
+      {
+        "kind": "feature",
+        "text": "Relecture isolée des tests de développement jusqu’au cas sélectionné, avec redémarrage et progression cas par cas.",
+        "en": "Isolated development test replay through the selected case, with restart and case-by-case stepping."
+      }
+    ]
+  },
+  {
     "version": "0.6.2",
     "date": "2026-12-02",
     "title": "Sauvegarde automatique fiable",

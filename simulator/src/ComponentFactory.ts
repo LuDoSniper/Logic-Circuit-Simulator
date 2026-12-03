@@ -744,6 +744,7 @@ export class ComponentFactory {
             }
         }
         return {
+            root: sandbox as DrawableParent,
             components: [...sandbox.components.all()],
             settle: () => { sandbox.recalcMgr.recalcAndPropagateIfNeeded() },
             assertValid: () => assertValid(sandbox),

@@ -1,4 +1,5 @@
 import { isReversedBusPort, mapBusLanes } from "./ExternalPinLayout"
+import type { DebugReplay } from "./CircuitDebugger"
 import type { CustomComponent } from "./components/CustomComponent"
 import type { Input } from "./components/Input"
 import type { Output } from "./components/Output"
@@ -118,11 +119,7 @@ export function openComponentTestingDialog(root: CustomComponent, host: HTMLElem
     function requirePorts() {
         if (!ins.length || !outs.length) throw new Error(tr("Ajoutez au moins une entrée non constante et une sortie.","Add at least one non-constant input and one output."))
     }
-    async function execute(action: (evaluate: (values: string[]) => string[]) => Promise<void>, sequential = false) {
-        if (running) return
-        setRunning(true)
-        notice.textContent = ""
-        try {
+    function createEvaluation(sequential: boolean) {
             requirePorts()
             if (!sequential) collectCombinational(root)
             signature()
@@ -166,6 +163,42 @@ export function openComponentTestingDialog(root: CustomComponent, host: HTMLElem
                 sandbox.assertValid()
                 return outputs.map((port,i) => binaryStringRepr(mapBusLanes(port.value,isReversedBusPort(root.draftPinLayout,outs[i].id))))
             }
+            return { sandbox, evaluate }
+    }
+    function debugCase(test: DevelopmentCase) {
+        if (running) return
+        const index = draft.cases.indexOf(test)
+        if (index < 0) return
+        const cases = structuredClone(draft.cases.slice(0,index+1))
+        const makeReplay = (): DebugReplay => {
+            const {sandbox,evaluate} = createEvaluation(true)
+            let cursor = 0
+            return {
+                root: sandbox.root, title: test.name, count: cases.length, reset: makeReplay,
+                next: () => {
+                    const c = cases[cursor]
+                    if (c === undefined) return undefined
+                    const actual = evaluate(ins.map(p => c.inputs[p.id]))
+                    cursor++
+                    const expected = outs.map(p => c.expected[p.id])
+                    const pass = actual.every((v,i) => v === expected[i])
+                    return c.name + " · " + (pass ? tr("Réussi","Passed") : tr("Échec","Failed")) + " · " +
+                        outs.map((p,i) => p.name + ": " + actual[i] + " / " + expected[i]).join(", ")
+                },
+            }
+        }
+        try {
+            const replay = makeReplay()
+            dialog.close()
+            editor.openDebugReplay(replay)
+        } catch (error) { report(error) }
+    }
+    async function execute(action: (evaluate: (values: string[]) => string[]) => Promise<void>, sequential = false) {
+        if (running) return
+        setRunning(true)
+        notice.textContent = ""
+        try {
+            const {evaluate} = createEvaluation(sequential)
             await action(evaluate)
         } catch (error) {
             report(error)
@@ -470,7 +503,8 @@ export function openComponentTestingDialog(root: CustomComponent, host: HTMLElem
             const state = element("span","component-test-result")
             resultElements.set(test.id,state)
             const remove = button(tr("Supprimer","Delete"), () => { if (running) return; draft.cases = draft.cases.filter(c => c.id !== test.id); if (draft.results) delete draft.results.cases[test.id]; render() })
-            head.append(name,state,remove)
+            const debug = button(tr("Déboguer ce test","Debug this test"), () => debugCase(test))
+            head.append(name,state,debug,remove)
             const fields = element("div","component-test-fields")
             for (const [title,ps,record] of [[tr("Entrées","Inputs"),ins,test.inputs],[tr("Sorties attendues","Expected outputs"),outs,test.expected]] as const) {
                 const group = element("div")

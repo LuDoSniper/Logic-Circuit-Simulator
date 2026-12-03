@@ -179,6 +179,7 @@ export class TopBar {
 
                 this.makeSep(),
                 this.testsButton,
+                this.makeButtonWithLabel("eye", ["Debug", getLang() === "fr" ? "Inspecter les instances et les signaux" : "Inspect live instances and signals"], () => this.editor.openCircuitDebugger()),
 
                 this.flexibleSep,
 

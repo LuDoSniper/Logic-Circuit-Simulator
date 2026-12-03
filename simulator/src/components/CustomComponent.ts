@@ -571,6 +571,7 @@ export class CustomComponent extends ComponentBase<CustomComponentRepr, LogicVal
                 MenuData.item(this._colorOverride === null ? "check" : "none",tr("Sans couleur","No color"),() => this.setColorOverride(null)),
                 MenuData.sep(),...palette,MenuData.sep(),custom,
             ])],
+            ["mid", MenuData.item("eye", tr("Inspecter cette instance", "Inspect this instance"), () => this.editor.openCircuitDebugger(this))],
             ["mid", MenuData.item("connect", s.ChangeCircuit, () => {
                 this.tryOpenEditor()
             }, { shortcut: "↩︎" })],
@@ -589,6 +590,10 @@ export class CustomComponent extends ComponentBase<CustomComponentRepr, LogicVal
         const result = super.pointerDoubleClicked(e)
         if (result.isChange) {
             return result
+        }
+        if (!this.editor.editorRoot.isMainEditor() || e.shiftKey) {
+            this.editor.openCircuitDebugger(this)
+            return InteractionResult.NoChange
         }
         return this.tryOpenEditor()
 

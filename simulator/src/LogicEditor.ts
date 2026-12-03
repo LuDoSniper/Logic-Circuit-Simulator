@@ -2441,6 +2441,8 @@ export class LogicEditor extends HTMLElement implements DrawableParent {
         }
 
         this._isRunningOrCreatingTests = true
+        const wasPaused = this.timeline.isPaused
+        if (wasPaused) this.timeline.play()
         const oldMode = this.mode
         const restoreAfter = new Map<Input, LogicValue[]>()
         const hideMsg = this.showMessage(message, 0)
@@ -2465,6 +2467,8 @@ export class LogicEditor extends HTMLElement implements DrawableParent {
             this.recalcPropagateAndDrawIfNeeded()
             await this.waitForPropagation()
             this._isRunningOrCreatingTests = false
+            if (wasPaused) this.timeline.pause()
+            this._circuitDebugger?.sample()
         }
 
     }

@@ -36,7 +36,7 @@ import { AccountWorkspace } from "./AccountWorkspace"
 import { AppDialogOptions, openAppDialog } from "./AppDialog"
 import { Component, ComponentBase, InjectedParams } from "./components/Component"
 import { CustomComponent, CustomComponentDef } from "./components/CustomComponent"
-import { CircuitDebugger } from "./CircuitDebugger"
+import { CircuitDebugger, type DebugReplay } from "./CircuitDebugger"
 import { Drawable, DrawableParent, DrawableWithDraggablePosition, DrawableWithPosition, EditTools, GraphicsRendering } from "./components/Drawable"
 import { type Input } from "./components/Input"
 import { Rectangle, RectangleDef } from "./components/Rectangle"
@@ -196,6 +196,10 @@ export class LogicEditor extends HTMLElement implements DrawableParent {
         if (this.mode < Mode.TRYOUT) return
         this._circuitDebugger ??= new CircuitDebugger(this)
         this._circuitDebugger.open(root)
+    }
+    public openDebugReplay(replay: DebugReplay) {
+        this._circuitDebugger ??= new CircuitDebugger(this)
+        this._circuitDebugger.openReplay(replay)
     }
 
     /** EditTools are singleton-meant elements that help the general edition process, independently of

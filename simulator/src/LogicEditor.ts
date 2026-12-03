@@ -36,6 +36,7 @@ import { AccountWorkspace } from "./AccountWorkspace"
 import { AppDialogOptions, openAppDialog } from "./AppDialog"
 import { Component, ComponentBase, InjectedParams } from "./components/Component"
 import { CustomComponent, CustomComponentDef } from "./components/CustomComponent"
+import { CircuitDebugger } from "./CircuitDebugger"
 import { Drawable, DrawableParent, DrawableWithDraggablePosition, DrawableWithPosition, EditTools, GraphicsRendering } from "./components/Drawable"
 import { type Input } from "./components/Input"
 import { Rectangle, RectangleDef } from "./components/Rectangle"
@@ -188,6 +189,14 @@ export class LogicEditor extends HTMLElement implements DrawableParent {
     public readonly factory = new ComponentFactory(this)
     public readonly eventMgr = new UIEventManager(this)
     public readonly timeline = new Timeline(this)
+    private _circuitDebugger: CircuitDebugger | undefined
+    public get debuggerActive() { return this._circuitDebugger?.isOpen ?? false }
+    public get runningTests() { return this._isRunningOrCreatingTests }
+    public openCircuitDebugger(root: DrawableParent = this.editorRoot) {
+        if (this.mode < Mode.TRYOUT) return
+        this._circuitDebugger ??= new CircuitDebugger(this)
+        this._circuitDebugger.open(root)
+    }
 
     /** EditTools are singleton-meant elements that help the general edition process, independently of
      * whether the editor is showing the main circuit or a CustomComponent. They are thus instantiated
@@ -497,6 +506,7 @@ export class LogicEditor extends HTMLElement implements DrawableParent {
     }
 
     public disconnectedCallback() {
+        this._circuitDebugger?.close()
         const insts = LogicEditor._allConnectedEditors
         insts.splice(insts.indexOf(this), 1)
 
@@ -2617,6 +2627,7 @@ export class LogicEditor extends HTMLElement implements DrawableParent {
         }
 
         const __recalculated = this.recalcMgr.recalcAndPropagateIfNeeded()
+        this._circuitDebugger?.sample()
 
         const redrawMgr = this.editTools.redrawMgr
         const linkMgr = this._editorRoot.linkMgr

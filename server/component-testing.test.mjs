@@ -243,3 +243,26 @@ test("bus mapping invalidates component test results and nested signatures", () 
     const parent={components:{child:{type:"custom-child"}}}
     assert.notEqual(componentTestSignature(parent,()=>({circuit,pinLayout:layout})),componentTestSignature(parent,()=>({circuit})))
 })
+
+import { binarySignal, formatSignal, appendDebugSample, matchesBreakpoint } from "../simulator/src/DebugSignals.ts"
+test("debugger keeps logical bit order and unknown states", () => {
+    assert.equal(binarySignal([true,false,true,false]),"0101")
+    assert.equal(binarySignal([true,"Z","?"]),"?Z1")
+    assert.equal(formatSignal("?Z1","unsigned"),"?Z1")
+    assert.equal(formatSignal("11110000","signed"),"-16")
+    assert.equal(formatSignal("10000000","unsigned"),"128")
+    assert.equal(formatSignal("00001111","hex"),"0x0F")
+    assert.equal(formatSignal("1".repeat(64),"unsigned"),"18446744073709551615")
+    assert.equal(formatSignal("1".repeat(64),"signed"),"-1")
+})
+test("debugger traces retain bounded transitions and breakpoints trigger on changes", () => {
+    const trace = []
+    assert.equal(appendDebugSample(trace,0,"0",2),true)
+    assert.equal(appendDebugSample(trace,1,"0",2),false)
+    appendDebugSample(trace,2,"1",2)
+    appendDebugSample(trace,3,"0",2)
+    assert.deepEqual(trace,[{time:2,value:"1"},{time:3,value:"0"}])
+    assert.equal(matchesBreakpoint(undefined,"1","1"),false)
+    assert.equal(matchesBreakpoint("0","1","1"),true)
+    assert.equal(matchesBreakpoint("1","1","1"),false)
+})

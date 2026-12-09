@@ -1,5 +1,5 @@
 import * as t from "io-ts"
-import { isReversedBusPort, type ExternalPinLayout } from "./ExternalPinLayout"
+import { isReversedBusPort, type ExternalPinLayout } from "./ExternalPinLayout.ts"
 
 const Port = t.type({ id: t.string, name: t.string, bits: t.number })
 const Truth = t.type({ signature: t.string, inputs: t.array(Port), outputs: t.array(Port), rows: t.array(t.array(t.string)) })

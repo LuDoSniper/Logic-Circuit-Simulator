@@ -86,7 +86,7 @@ export class BusMerger extends ParametrizedComponentBase<MergerRepr> {
     protected doRecalcValue(): LogicValue[] { return this.inputValues(this.inputs.Bits) }
     protected override propagateValue(value: LogicValue[]) { this.outputValues(this.outputs.Bus,value) }
     public override makeTooltip() {
-        return tooltipContent("Bus Merger · " + this.bits + " bits",div("Regroupe les fils D0 à D" + (this.bits-1) + " dans un seul bus.",div("Ordre des broches (orientation par défaut) : D0 en haut, D" + (this.bits-1) + " en bas."),div("D0 = bit de poids faible. Aucune modification de la valeur.")))
+        return tooltipContent("Bus Merger · " + this.bits + " bits",div("Regroupe les fils D0 à D" + (this.bits-1) + " dans un seul bus.",div("Ordre visuel : D" + (this.bits-1) + " en haut ou à gauche, D0 en bas ou à droite."),div("D0 = bit de poids faible. Aucune modification de la valeur.")))
     }
     protected override doDraw(g: GraphicsRendering,ctx: DrawContext) {
         drawAdapter(g,ctx,this.posX,this.posY,this.unrotatedHeight,this.inputs.Bits,this.outputs.Bus)
@@ -112,7 +112,7 @@ export class BusSplitter extends ParametrizedComponentBase<SplitterRepr> {
     protected doRecalcValue(): LogicValue[] { return this.inputValues(this.inputs.Bus) }
     protected override propagateValue(value: LogicValue[]) { this.outputValues(this.outputs.Bits,value) }
     public override makeTooltip() {
-        return tooltipContent("Bus Splitter · " + this.bits + " bits",div("Sépare le bus en fils D0 à D" + (this.bits-1) + ".",div("Ordre des broches (orientation par défaut) : D0 en haut, D" + (this.bits-1) + " en bas."),div("D0 = bit de poids faible. Aucune modification de la valeur.")))
+        return tooltipContent("Bus Splitter · " + this.bits + " bits",div("Sépare le bus en fils D0 à D" + (this.bits-1) + ".",div("Ordre visuel : D" + (this.bits-1) + " en haut ou à gauche, D0 en bas ou à droite."),div("D0 = bit de poids faible. Aucune modification de la valeur.")))
     }
     protected override doDraw(g: GraphicsRendering,ctx: DrawContext) {
         drawAdapter(g,ctx,this.posX,this.posY,this.unrotatedHeight,this.outputs.Bits,this.inputs.Bus)

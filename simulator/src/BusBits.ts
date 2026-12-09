@@ -56,6 +56,8 @@ export function probeDisplayValues<T>(values: readonly T[], orientation: BitOrie
 export function isWeightedLaneGroup(componentType: string, groupName: string, width: number, hasNamedPins: boolean): boolean {
     if (width < 2) return false
     if (groupName === "Bits" && (componentType === "bus-merger" || componentType === "bus-splitter")) return true
+    // BCD decoder inputs have named, weighted A/B/C/D bits; segment outputs are independent.
+    if (componentType === "dec-7seg" && groupName === "In") return true
     return !hasNamedPins && isBusPinGroup(componentType,groupName,width)
 }
 

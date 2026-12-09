@@ -133,6 +133,14 @@ async function exerciseSimulator() {
     eq(def.pinLayout[0].bitOrder,"lsb-first","legacy appearance metadata discarded")
     await load(persisted)
     eq(binary(get("Y").value),"00100000","nested save/reload")
+    // Rebuilding a custom instance after changing its appearance must reconnect by logical lane.
+    const edited=get("X")
+    editor.setEditorRoot(edited)
+    edited.draftPinLayout=edited.draftPinLayout.map(pin=>({...pin,side:pin.side==="n"?"w":"e",bus:true}))
+    await editor.finishCustomComponentEditor(edited)
+    settle()
+    eq(editor.linkMgr.wires.length,16,"appearance rebuild lost wires")
+    eq(binary(get("Y").value),"00100000","appearance rebuild changed logical mapping")
     // Explicit reversal survives switching from a compact bus to expanded pins.
     const expanded=structuredClone(nested)
     expanded.defs[0].pinLayout[0].bus=false

@@ -53,7 +53,7 @@ export function resolveSymbolColor(defaultColor: string | undefined, override: s
 export type PinBitOrder = "lsb-first" | "msb-first"
 export type PinSide = ExternalPinLayout[number]["side"]
 /** Legacy bitOrder is kept in saved layouts, but visual presentation is now universal. */
-export function effectiveBitOrder(side: PinSide, order?: PinBitOrder): PinBitOrder {
+export function effectiveBitOrder(_side: PinSide, _legacyOrder?: PinBitOrder): PinBitOrder {
     return "msb-first"
 }
 /** Logical bit at a physical slot (top-to-bottom or left-to-right). */
@@ -61,7 +61,7 @@ export function pinBitAtSlot(slot: number, width: number, side: PinSide, order?:
     return effectiveBitOrder(side,order) === "lsb-first" ? slot : width-1-slot
 }
 /** Signed spacing for the native group constructors, preserving lane indices. */
-export function pinLaneSpacing(side: PinSide, spacing: number, order?: PinBitOrder): number {
+export function pinLaneSpacing(side: PinSide, spacing: number, _legacyOrder?: PinBitOrder): number {
     return side === "w" || side === "e" ? -spacing : spacing
 }
 

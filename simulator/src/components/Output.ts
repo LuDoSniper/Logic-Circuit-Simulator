@@ -1,4 +1,5 @@
 import * as t from "io-ts"
+import { probeDisplayValues } from "../BusBits"
 import { COLOR_BACKGROUND, COLOR_COMPONENT_BORDER, COMPONENT_OUTLINE_THICKNESS, GRID_STEP, INPUT_OUTPUT_DIAMETER, circle, colorForLogicValue, distSquared, drawComponentName, drawValueText, drawValueTextCentered, drawWireLineToComponent, isTrivialNodeName, triangle, useCompact } from "../drawutils"
 import { div, mods, tooltipContent } from "../htmlgen"
 import { S } from "../strings"
@@ -242,7 +243,8 @@ export class Output extends ParametrizedComponentBase<OutputRepr> {
             drawWireLineToComponent(g, input)
         }
 
-        const displayValues = this.parent.editor.options.hideOutputColors ? ArrayFillWith(Unknown, this.numBits) : this.value
+        const logicalValues = this.parent.editor.options.hideOutputColors ? ArrayFillWith(Unknown, this.numBits) : this.value
+        const displayValues = probeDisplayValues(logicalValues,this.orient)
 
         // cells
         const drawMouseOver = ctx.pointerOver !== PointerOverMode.None && this.parent.mode !== Mode.STATIC
@@ -265,7 +267,7 @@ export class Output extends ParametrizedComponentBase<OutputRepr> {
         // labels
         ctx.inNonTransformedFrame(ctx => {
             if (this._name !== undefined) {
-                const valueString = displayValues.map(toLogicValueRepr).reverse().join("")
+                const valueString = logicalValues.map(toLogicValueRepr).reverse().join("")
                 drawComponentName(g, ctx, this._name, valueString, this, true)
             }
 

@@ -1,5 +1,5 @@
 import * as t from "io-ts"
-import { parseConstantWord } from "../BusBits"
+import { parseConstantWord, probeDisplayValues, bitAtLocalCell } from "../BusBits"
 import { COLOR_BACKGROUND, COLOR_COMPONENT_BORDER, COMPONENT_OUTLINE_THICKNESS, GRID_STEP, INPUT_OUTPUT_DIAMETER, circle, colorForLogicValue, distSquared, drawComponentName, drawValueText, drawValueTextCentered, drawWireLineToComponent, inRect, isTrivialNodeName, triangle, useCompact } from "../drawutils"
 import { div, mods, tooltipContent } from "../htmlgen"
 import { S } from "../strings"
@@ -230,8 +230,9 @@ export abstract class InputBase<
             drawWireLineToComponent(g, output)
         }
 
-        const displayValues = this.parent.editor.options.hideInputColors
+        const logicalValues = this.parent.editor.options.hideInputColors
             ? ArrayFillWith(Unknown, this.numBits) : this.value
+        const displayValues = probeDisplayValues(logicalValues,this.orient)
 
         // cells
         const drawMouseOver = ctx.pointerOver !== PointerOverMode.None && this.parent.mode !== Mode.STATIC
@@ -254,7 +255,7 @@ export abstract class InputBase<
         // labels
         ctx.inNonTransformedFrame(ctx => {
             if (this._name !== undefined) {
-                const valueString = displayValues.map(toLogicValueRepr).reverse().join("")
+                const valueString = binaryStringRepr(logicalValues)
                 drawComponentName(g, ctx, this._name, valueString, this, false)
             }
 
@@ -456,7 +457,7 @@ export class Input extends InputBase<InputRepr> {
     public override makeTooltip() {
         const s = S.Components.Input.tooltip
         return tooltipContent(undefined, mods(s.title.expand({ numBits: this.numBits }),
-            ...(this._isConstant ? [div(s.constant + " · " + binaryStringRepr(this.value))] : [])))
+            div((this._isConstant ? s.constant + " · " : "") + binaryStringRepr(this.value))))
     }
 
     public get isLinkedToSomeClock(): boolean {
@@ -554,7 +555,7 @@ export class Input extends InputBase<InputRepr> {
         const y = this.parent.editor.offsetXYForComponent(e, this)[1] - this.posY + h / 2
         const i = Math.floor(y * this.numBits / h)
         if (i >= 0 && i < this.numBits) {
-            return i
+            return bitAtLocalCell(i,this.numBits,this.orient)
         }
         return -1
     }

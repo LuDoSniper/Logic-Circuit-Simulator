@@ -141,10 +141,9 @@ export class NodeGroup<TNode extends Node> {
         return isBusPinGroup(this.parent.def.type, this.name, this._nodes.length)
     }
 
-    /** A compact bus terminal exposes all its lanes at a single connection point. */
-    /** Unrotated position used for drawing and hit testing, without changing node identity. */
-    public visualOffsets(node: Node): LanePoint {
-        const original: LanePoint = [node.gridOffsetX,node.gridOffsetY]
+    /** Select a geometric slot without changing the identity of the logical node. */
+    public visualSlot(node: Node): Node {
+        const original = node
         const nodes = this._nodes
         if (!isWeightedLaneGroup(this.parent.def.type,this.name,nodes.length,this.hasNameOverrides)) return original
         const first = nodes[0], last = nodes[nodes.length-1]
@@ -152,13 +151,18 @@ export class NodeGroup<TNode extends Node> {
         const vertical = first.gridOffsetX === last.gridOffsetX
         if (horizontal === vertical) return original
         if (!nodes.every(n => n.orient === first.orient && (horizontal ? n.gridOffsetY === first.gridOffsetY : n.gridOffsetX === first.gridOffsetX))) return original
-        const index = nodes.findIndex(n => n === node)
+        const index = this.indexOf(node)
         if (index < 0) return original
         const slot = visualLaneIndex(index,nodes.length,[first.gridOffsetX,first.gridOffsetY],[last.gridOffsetX,last.gridOffsetY],this.parent.orient)
-        const peer = nodes[slot]
+        return nodes[slot]
+    }
+
+    public visualOffsets(node: Node): LanePoint {
+        const peer = this.visualSlot(node)
         return [peer.gridOffsetX,peer.gridOffsetY]
     }
 
+    /** A compact bus terminal exposes all its lanes at a single connection point. */
     public get isCompactBus(): boolean {
         return this.isBusPort && this._nodes.every(n =>
             n.gridOffsetX === this._nodes[0].gridOffsetX && n.gridOffsetY === this._nodes[0].gridOffsetY)

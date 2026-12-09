@@ -1412,8 +1412,10 @@ export abstract class ComponentBase<
     }
 
     public override doSetOrient(orient: Orientation) {
+        const changed = this.orient !== orient
         super.doSetOrient(orient)
         this.updateNodePositions()
+        if (changed) for (const node of this.allNodes()) for (const wire of node.connectedWires) wire.invalidateWirePath()
     }
 
     public destroy() {

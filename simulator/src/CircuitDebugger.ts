@@ -1,3 +1,4 @@
+import { isWeightedLaneGroup } from "./BusBits"
 import { LogicEditor, type DrawParams } from "./LogicEditor"
 import { CustomComponent } from "./components/CustomComponent"
 import type { Component } from "./components/Component"
@@ -48,9 +49,10 @@ function signals(comp: Component): Signal[] {
         const used = new Set<Node>()
         for (const node of nodes) {
             if (used.has(node)) continue
-            const group: readonly Node[] = node.group?.nodes ?? [node]
+            const weighted = node.group !== undefined && isWeightedLaneGroup(comp.def.type,node.group.name,node.group.nodes.length,node.group.hasNameOverrides)
+            const group: readonly Node[] = weighted ? node.group!.nodes : [node]
             group.forEach(n => used.add(n))
-            list.push({component: comp, nodes: group, name: direction + " " + (node.group?.name ?? node.fullName ?? node.idName)})
+            list.push({component: comp, nodes: group, name: direction + " " + (weighted ? node.group!.name : node.fullName ?? node.idName)})
         }
     }
     return list

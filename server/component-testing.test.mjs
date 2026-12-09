@@ -122,13 +122,13 @@ test("instance colors do not invalidate functional test results", () => {
     assert.equal(circuitSignature(circuit,()=>undefined),circuitSignature(colored,()=>undefined))
 })
 
-test("probe display keeps bit zero at the top or right in every orientation", () => {
+test("probe display keeps MSB at top or left in every orientation", () => {
     const values = [0,1,2,3,4,5,6,7]
     for (const orient of ["e","w","s","n"]) {
         const local = probeDisplayValues(values,orient)
         // For e/w, compare top-to-bottom; for s/n, compare left-to-right.
         const screen = orient === "w" || orient === "s" ? [...local].reverse() : [...local]
-        assert.deepEqual(screen,orient === "e" || orient === "w" ? values : [...values].reverse())
+        assert.deepEqual(screen,[...values].reverse())
     }
     assert.deepEqual(values,[0,1,2,3,4,5,6,7])
     assert.deepEqual(probeDisplayValues([1],"n"),[1])
@@ -203,7 +203,7 @@ test("group resize hit areas and fixed opposite edges", () => {
 })
 
 import { effectiveBitOrder, pinBitAtSlot, pinLaneSpacing } from "../simulator/src/ExternalPinLayout.ts"
-test("expanded custom ports can reverse physical order independently of logical lanes", () => {
+test("expanded custom ports always display MSB first, including legacy visual options", () => {
     for (const side of ["w","e","n","s"]) {
         for (const width of [2,8,32]) {
             for (const order of ["lsb-first","msb-first",undefined]) {
@@ -215,7 +215,7 @@ test("expanded custom ports can reverse physical order independently of logical 
         }
         assert.equal(pinLaneSpacing(side,0,"msb-first")===0,true)
     }
-    assert.equal(effectiveBitOrder("w"),"lsb-first")
+    assert.equal(effectiveBitOrder("w"),"msb-first")
     assert.equal(effectiveBitOrder("n"),"msb-first")
     assert.equal(ExternalPinLayout.decode([{id:"A",side:"w",bitOrder:"msb-first"}])._tag,"Right")
     assert.equal(ExternalPinLayout.decode([{id:"A",side:"w",bitOrder:"bad"}])._tag,"Left")
@@ -265,4 +265,64 @@ test("debugger traces retain bounded transitions and breakpoints trigger on chan
     assert.equal(matchesBreakpoint(undefined,"1","1"),false)
     assert.equal(matchesBreakpoint("0","1","1"),true)
     assert.equal(matchesBreakpoint("1","1","1"),false)
+})
+
+import { rotateLanePoint, visualLaneIndex, bitAtLocalCell, isWeightedLaneGroup } from "../simulator/src/BusBits.ts"
+test("projection keeps lane identity and MSB first on either axis for every rotation", () => {
+    for (const width of [2,4,8,16]) {
+        for (const orientation of ["e","s","w","n"]) {
+            for (const axis of [0,1]) {
+                for (const sign of [-1,1]) {
+                    const positions = Array.from({length:width},(_,i) => axis === 0 ? [i*sign,7] : [7,i*sign])
+                    const projected = positions.map((_,bit) => {
+                        const slot = visualLaneIndex(bit,width,positions[0],positions[width-1],orientation)
+                        const pos = rotateLanePoint(positions[slot],orientation)
+                        return {bit,pos}
+                    })
+                    const screenAxis = projected[0].pos[0] === projected[width-1].pos[0] ? 1 : 0
+                    projected.sort((a,b)=>a.pos[screenAxis]-b.pos[screenAxis])
+                    assert.deepEqual(projected.map(p=>p.bit),Array.from({length:width},(_,i)=>width-1-i))
+                }
+            }
+            const values=[1,2,4,32,128,150,105,0,255].map(n=>n%(2**width))
+            for(const number of values) {
+                const binary=number.toString(2).padStart(width,"0")
+                const bits=parseConstantWord(binary,width)
+                const local=probeDisplayValues(bits,orientation)
+                const screen=orientation==="w"||orientation==="s"?[...local].reverse():local
+                assert.equal(screen.map(Number).join(""),binary)
+                for(let slot=0;slot<width;slot++) {
+                    const bit=bitAtLocalCell(slot,width,orientation)
+                    assert.equal(local[slot],bits[bit])
+                    assert.equal(bitAtLocalCell(bit,width,orientation),slot)
+                }
+                assert.equal(binarySignal(bits),binary)
+            }
+        }
+    }
+    assert.equal(isWeightedLaneGroup("gate","In",8,false),false)
+    assert.equal(isWeightedLaneGroup("display-7seg","In",8,true),false)
+    assert.equal(isWeightedLaneGroup("bus-splitter","Bits",8,true),true)
+    assert.equal(isWeightedLaneGroup("bus-merger","Bits",8,true),true)
+    assert.equal(isWeightedLaneGroup("custom-ram","Addr",8,false),true)
+})
+test("legacy layout roundtrips without changing functional permutations", () => {
+    for (const side of ["e","s","w","n"]) {
+        for (const bus of [false,true]) {
+            for (const busBitOrder of ["lsb-first","msb-first",undefined]) {
+                for(const bitOrder of ["lsb-first","msb-first",undefined]) {
+                    const saved=[{id:"A",side,bus,busBitOrder,bitOrder}]
+                    const decoded=ExternalPinLayout.decode(JSON.parse(JSON.stringify(saved)))
+                    assert.equal(decoded._tag,"Right")
+                    const reverse=bus && busBitOrder==="msb-first"
+                    assert.equal(isReversedBusPort(decoded.right,"A"),reverse)
+                    const changed=[{...decoded.right[0],bus:!bus,reverseBits:reverse}]
+                    assert.equal(isReversedBusPort(changed,"A"),reverse)
+                    assert.equal(isReversedBusPort([{...changed[0],reverseBits:!reverse}],"A"),!reverse)
+                    const circuit={components:{A:{type:"in",bits:8}}}
+                    assert.equal(componentTestSignature(circuit,()=>undefined,saved),componentTestSignature(circuit,()=>undefined,changed))
+                }
+            }
+        }
+    }
 })

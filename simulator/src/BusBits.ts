@@ -21,10 +21,44 @@ export function busConnectionMode(source: BusPortShape | undefined, target: BusP
     return "bus"
 }
 
-/** Screen order of a rotated probe: LSB at top (vertical) or right (horizontal). */
-export function probeDisplayValues<T>(values: readonly T[], orientation: "e" | "s" | "w" | "n"): readonly T[] {
-    // The drawing transform reverses the local vertical axis for west and north.
-    return orientation === "w" || orientation === "n" ? [...values].reverse() : values
+export type BitOrientation = "e" | "s" | "w" | "n"
+export type LanePoint = readonly [number, number]
+
+/** Project an unrotated coordinate using the same transform as the canvas. */
+export function rotateLanePoint([x,y]: LanePoint, orientation: BitOrientation): LanePoint {
+    switch (orientation) {
+        case "e": return [x,y]
+        case "s": return [-y,x]
+        case "w": return [-x,-y]
+        case "n": return [y,-x]
+    }
+}
+
+/** A straight lane group must place bit 0 at the greatest screen coordinate.
+ * Only positions are permuted: indices, node IDs, values and wires are untouched.
+ */
+export function visualLaneIndex(index: number, width: number, first: LanePoint, last: LanePoint, orientation: BitOrientation): number {
+    const [dx,dy] = rotateLanePoint([last[0]-first[0],last[1]-first[1]],orientation)
+    // Non-linear or coincident groups have no single display axis.
+    if ((dx === 0) === (dy === 0)) return index
+    return (dx || dy) > 0 ? width-1-index : index
+}
+
+/** I/O and probe cells are indexed along the local +Y axis. The mapping is its own inverse. */
+export function bitAtLocalCell(slot: number, width: number, orientation: BitOrientation): number {
+    return visualLaneIndex(slot,width,[0,0],[0,1],orientation)
+}
+export function probeDisplayValues<T>(values: readonly T[], orientation: BitOrientation): readonly T[] {
+    return Array.from({length:values.length},(_,i)=>values[bitAtLocalCell(i,values.length,orientation)])
+}
+
+/** Breakout lanes remain weighted bits, although they are independent connections. */
+export function isWeightedLaneGroup(componentType: string, groupName: string, width: number, hasNamedPins: boolean): boolean {
+    if (width < 2) return false
+    if (groupName === "Bits" && (componentType === "bus-merger" || componentType === "bus-splitter")) return true
+    // BCD decoder inputs have named, weighted A/B/C/D bits; segment outputs are independent.
+    if (componentType === "dec-7seg" && groupName === "In") return true
+    return !hasNamedPins && isBusPinGroup(componentType,groupName,width)
 }
 
 /** Parse an MSB-first binary word into the simulator's LSB-first lane order. */

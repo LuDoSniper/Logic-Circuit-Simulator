@@ -1,5 +1,5 @@
 import type { CustomComponent, CustomComponentDef } from "./components/CustomComponent"
-import { type ExternalPinLayout, type SymbolSize, snapSymbolSize, fitSymbolCaption, symbolColorPalette, symbolTintOpacity, effectiveBitOrder, pinBitAtSlot, type PinBitOrder } from "./ExternalPinLayout"
+import { type ExternalPinLayout, type SymbolSize, snapSymbolSize, fitSymbolCaption, symbolColorPalette, symbolTintOpacity, isReversedBusPort, pinBitAtSlot } from "./ExternalPinLayout"
 import { Serialization } from "./Serialization"
 import type { Orientation } from "./utils"
 import { useCompact } from "./drawutils"
@@ -35,7 +35,7 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
     const heading = document.createElement("h2")
     heading.textContent = root.customDef.caption
     const hint = document.createElement("p")
-    hint.textContent = getLang() === "fr" ? "Glissez les broches pour les déplacer. Pour chaque port multibits, choisissez Bus ou Bits, puis l’ordre des bits." : "Drag ports to move them. For each multi-bit port, choose Bus or Bits, then the bit order."
+    hint.textContent = getLang() === "fr" ? "Glissez les broches pour les déplacer. MSB en haut ou à gauche. Bus/Bits change uniquement l’apparence ; Direct/Inversé change la correspondance logique." : "Drag ports to move them. MSB at top or left. Bus/Bits changes only appearance; Direct/Reversed changes logical mapping."
     headingGroup.append(eyebrow, heading, hint)
     const status = document.createElement("p")
     status.className = "pin-layout-status"
@@ -138,7 +138,15 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
         return b
     }
     const cancel = button("Annuler", () => dialog.close())
-    const reset = button("↺  Disposition automatique", () => { draft = undefined; render() })
+    const reset = button("↺  Disposition automatique", () => {
+        const previous = draft
+        // Reset placement, not the user's compact-port choices or logical mappings.
+        draft = makeDef(undefined).externalPins().map(pin => {
+            const old = previous?.find(entry => entry.id === pin.id)
+            return {...old, id:pin.id, side:pin.orient}
+        })
+        render()
+    })
     reset.className = "pin-layout-reset"
     const apply = button("Appliquer", () => {
         root.draftPinLayout = draft
@@ -434,7 +442,7 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
         heightInput.value = String(def.gridHeight)
         automaticSize.disabled = draftSize === undefined
         dropHint.textContent = "Taille : " + def.gridWidth + " × " + def.gridHeight + " cases. Glissez les bordures ou les angles pour redimensionner."
-        allEntries = pins.map(pin => ({ id: pin.id, side: pin.orient, ...(pin.bus ? { bus: true } : {}), ...(pin.bitOrder === undefined ? {} : { bitOrder: pin.bitOrder }), ...(pin.busBitOrder === undefined ? {} : { busBitOrder: pin.busBitOrder }) }))
+        allEntries = pins.map(pin => ({ id: pin.id, side: pin.orient, ...(pin.bus ? { bus: true } : {}), ...(pin.bitOrder === undefined ? {} : { bitOrder: pin.bitOrder }), ...(pin.busBitOrder === undefined ? {} : { busBitOrder: pin.busBitOrder }), ...(pin.reverseBits === undefined ? {} : { reverseBits: pin.reverseBits }) }))
         groups.replaceChildren()
         for (const side of sides) {
             const group = document.createElement("section")
@@ -496,7 +504,7 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
                 row.append(handle, kind, name)
                 if (pin.numBits > 1) {
                     const bus = button(pin.bus ? "Bus" : "Bits", () => {
-                        draft = allEntries.map(entry => entry.id === pin.id ? { ...entry, bus: !pin.bus } : entry)
+                        draft = allEntries.map(entry => entry.id === pin.id ? { ...entry, bus: !pin.bus, reverseBits: isReversedBusPort(allEntries,pin.id) } : entry)
                         render()
                     })
                     bus.className = "pin-bus-toggle" + (pin.bus ? " active" : "")
@@ -505,20 +513,16 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
                     bus.setAttribute("aria-pressed",String(!!pin.bus))
                     row.append(bus)
                     {
-                        const order = pin.bus ? (pin.busBitOrder ?? "lsb-first") : effectiveBitOrder(side,pin.bitOrder)
-                        const first = order === "lsb-first" ? 0 : pin.numBits-1
-                        const last = pin.numBits-1-first
-                        const orderButton = button(first + " → " + last, () => {
-                            const next: PinBitOrder = order === "lsb-first" ? "msb-first" : "lsb-first"
-                            draft = allEntries.map(entry => entry.id === pin.id ? { ...entry, ...(pin.bus ? {busBitOrder:next} : {bitOrder:next}) } : entry)
+                        const reversed = isReversedBusPort(allEntries,pin.id)
+                        const fr = getLang() === "fr"
+                        const orderButton = button(reversed ? (fr ? "↔ Inversé (logique)" : "↔ Reversed (logic)") : (fr ? "Direct (logique)" : "Direct (logic)"), () => {
+                            draft = allEntries.map(entry => entry.id === pin.id ? { ...entry, reverseBits: !reversed } : entry)
                             render()
                         })
-                        orderButton.className = "pin-bit-order"
-                        const fr = getLang() === "fr"
-                        const vertical = side === "w" || side === "e"
-                        const direction = pin.bus ? (fr ? "bit externe 0 vers les bits internes" : "external bit 0 to internal bits") : vertical ? (fr ? "haut → bas" : "top → bottom") : (fr ? "gauche → droite" : "left → right")
-                        orderButton.title = (fr ? "Ordre des bits (" : "Bit order (") + direction + ") : " + first + " → " + last + (fr ? ". Cliquer pour inverser." : ". Click to reverse.")
+                        orderButton.className = "pin-bit-order" + (reversed ? " active" : "")
+                        orderButton.title = fr ? "Permutation logique : le bit externe 0 correspond au bit interne " + (reversed ? pin.numBits-1 : 0) + ". Ne change pas l’ordre visuel. Cliquer pour modifier." : "Logical permutation: external bit 0 maps to internal bit " + (reversed ? pin.numBits-1 : 0) + ". Does not change visual order. Click to change."
                         orderButton.setAttribute("aria-label",pin.name + " : " + orderButton.title)
+                        orderButton.setAttribute("aria-pressed",String(reversed))
                         row.append(orderButton)
                     }
                 }
@@ -567,7 +571,7 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
             const color = pin.isIn ? "var(--pin-input)" : "var(--pin-output)"
             const label = pin.name + (pin.numBits > 1 ? " [" + pin.numBits + "]" : "")
             const group = shape("g", { class: "pin-preview-handle", "data-preview-pin": pin.id })
-            shape("title", {}, label + (pin.bus ? (pin.busBitOrder === "msb-first" ? " — bus inversé / reversed bus" : " — bus direct / normal bus") : "") + " — glisser pour déplacer", group)
+            shape("title", {}, label + (isReversedBusPort(allEntries,pin.id) ? " — inversion logique / logical bit reversal" : "") + " — glisser pour déplacer", group)
             const count = pin.bus ? 1 : pin.numBits
             // Match the simulator's individual-pin spacing, with a compact preview for large groups.
             const spacing = useCompact(pin.numBits) ? 12 : 24
@@ -580,7 +584,7 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
                 else {
                     const dot = shape("circle", { cx: bx, cy: by, r: 3, fill: color }, undefined, group)
                     if (pin.numBits > 1) {
-                        const bit = pinBitAtSlot(i,pin.numBits,pin.orient,pin.bitOrder)
+                        const bit = pinBitAtSlot(i,pin.numBits,pin.orient)
                         shape("title",{},pin.name + "[" + bit + "]",dot)
                         // Index beside the terminal, just inside the symbol border.
                         shape("text",{x:bx-dx*19,y:by-dy*19,fill:"currentColor","font-size":9,"text-anchor":"middle","dominant-baseline":"middle","pointer-events":"none"},String(bit),group)
@@ -588,7 +592,7 @@ export function openPinLayoutDialog(root: CustomComponent, host: HTMLElement, ma
                 }
             }
             group.addEventListener("pointerdown", e => startDrag(e, pin.id, label))
-            if (pin.bus && pin.busBitOrder === "msb-first") shape("text",{x:px-dx*20,y:py-dy*20,fill:color,"font-size":10,"font-weight":700,"text-anchor":"middle","dominant-baseline":"middle","pointer-events":"none"},"↔",group)
+            if (isReversedBusPort(allEntries,pin.id)) shape("text",{x:px-dx*20,y:py-dy*20,fill:color,"font-size":10,"font-weight":700,"text-anchor":"middle","dominant-baseline":"middle","pointer-events":"none"},"↔",group)
             const tx = px + dx * 8, ty = py + dy * 9
             const attrs: Record<string, string | number> = { x: tx, y: ty, fill: "currentColor", "font-size": 11, "dominant-baseline": "middle", "text-anchor": dx < 0 ? "end" : dx > 0 ? "start" : dy < 0 ? "start" : "end" }
             if (dy !== 0) attrs.transform = "rotate(-90 " + tx + " " + ty + ")"

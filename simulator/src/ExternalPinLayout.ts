@@ -1,7 +1,7 @@
 import * as t from "io-ts"
 
 // A standalone codec: importing persistence must not initialize circuit components.
-export const ExternalPinLayout = t.array(t.intersection([t.type({ id: t.string, side: t.keyof({ n: null, e: null, s: null, w: null }) }), t.partial({ bus: t.boolean, bitOrder: t.keyof({ "lsb-first": null, "msb-first": null }), busBitOrder: t.keyof({ "lsb-first": null, "msb-first": null }) })]))
+export const ExternalPinLayout = t.array(t.intersection([t.type({ id: t.string, side: t.keyof({ n: null, e: null, s: null, w: null }) }), t.partial({ bus: t.boolean, bitOrder: t.keyof({ "lsb-first": null, "msb-first": null }), busBitOrder: t.keyof({ "lsb-first": null, "msb-first": null }), reverseBits: t.boolean })]))
 export type ExternalPinLayout = t.TypeOf<typeof ExternalPinLayout>
 
 const GridDimension = new t.Type<number,number,unknown>("GridDimension",
@@ -52,23 +52,23 @@ export function resolveSymbolColor(defaultColor: string | undefined, override: s
 
 export type PinBitOrder = "lsb-first" | "msb-first"
 export type PinSide = ExternalPinLayout[number]["side"]
-/** Physical first means top on left/right, left on top/bottom. Preserve legacy layouts. */
-export function effectiveBitOrder(side: PinSide, order?: PinBitOrder): PinBitOrder {
-    return order ?? (side === "w" || side === "e" ? "lsb-first" : "msb-first")
+/** Legacy bitOrder is kept in saved layouts, but visual presentation is now universal. */
+export function effectiveBitOrder(_side: PinSide, _legacyOrder?: PinBitOrder): PinBitOrder {
+    return "msb-first"
 }
 /** Logical bit at a physical slot (top-to-bottom or left-to-right). */
 export function pinBitAtSlot(slot: number, width: number, side: PinSide, order?: PinBitOrder): number {
     return effectiveBitOrder(side,order) === "lsb-first" ? slot : width-1-slot
 }
 /** Signed spacing for the native group constructors, preserving lane indices. */
-export function pinLaneSpacing(side: PinSide, spacing: number, order?: PinBitOrder): number {
-    return effectiveBitOrder(side,order) === effectiveBitOrder(side) ? spacing : -spacing
+export function pinLaneSpacing(side: PinSide, spacing: number, _legacyOrder?: PinBitOrder): number {
+    return side === "w" || side === "e" ? -spacing : spacing
 }
 
-/** Compact buses have no physical pin order: this setting maps external lanes to internal bits. */
+/** Explicit logical reversal is independent of geometry. Legacy compact mapping remains unchanged. */
 export function isReversedBusPort(layout: ExternalPinLayout | undefined, id: string | undefined): boolean {
     const pin = layout?.find(entry => entry.id === id)
-    return pin?.bus === true && pin.busBitOrder === "msb-first"
+    return pin?.reverseBits ?? (pin?.bus === true && pin.busBitOrder === "msb-first")
 }
 export function mapBusLanes<T>(values: readonly T[], reversed: boolean): T[] {
     const result = Array.from(values)

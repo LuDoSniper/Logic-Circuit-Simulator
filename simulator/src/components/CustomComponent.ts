@@ -29,6 +29,7 @@ type CustomComponentNodeSpec = {
     bus?: boolean,
     bitOrder?: PinBitOrder,
     busBitOrder?: PinBitOrder,
+    reverseBits?: boolean,
     sourcePos: [number, number],
     sourceRepr: Record<string, unknown>,
 }
@@ -149,7 +150,7 @@ export class CustomComponentDef {
         for (const entry of this.pinLayout ?? []) {
             const pin = byId.get(entry.id)
             if (pin !== undefined && !assigned.has(entry.id)) {
-                ordered.push({ ...pin, orient: entry.side, bus: pin.numBits > 1 && entry.bus === true, bitOrder: pin.numBits > 1 ? entry.bitOrder : undefined, busBitOrder: pin.numBits > 1 ? entry.busBitOrder : undefined })
+                ordered.push({ ...pin, orient: entry.side, bus: pin.numBits > 1 && entry.bus === true, bitOrder: pin.numBits > 1 ? entry.bitOrder : undefined, busBitOrder: pin.numBits > 1 ? entry.busBitOrder : undefined, reverseBits: pin.numBits > 1 ? entry.reverseBits : undefined })
                 assigned.add(entry.id)
             }
         }
@@ -315,7 +316,7 @@ export class CustomComponentDef {
                 for (const spec of this.insOuts) {
                     const { pin, x, y } = positions.get(spec.id)!
                     const { orient, numBits } = pin
-                    const spacing = pin.bus ? 0 : pinLaneSpacing(orient, useCompact(numBits) ? 1 : 2, pin.bitOrder)
+                    const spacing = pin.bus ? 0 : pinLaneSpacing(orient, useCompact(numBits) ? 1 : 2)
                     const desc: NodeDesc | NodeGroupDesc<NodeDesc> = numBits === 1
                         ? [x, y, orient]
                         : Orientation.isVertical(orient)
@@ -527,6 +528,12 @@ export class CustomComponent extends ComponentBase<CustomComponentRepr, LogicVal
             }
             wrap.append(table)
             body.append(wrap)
+        }
+        const reversed = this.customDef.externalPins().filter(pin => isReversedBusPort(this.customDef.pinLayout,pin.id))
+        if (reversed.length) {
+            const warning = document.createElement("div")
+            warning.textContent = (getLang() === "fr" ? "↔ Inversion logique des bits : " : "↔ Logical bit reversal: ") + reversed.map(pin => pin.name).join(", ")
+            body.append(warning)
         }
         return tooltipContent(mods(b(this.customDef.caption), span(s.titleSuffix)), body, 520)
     }

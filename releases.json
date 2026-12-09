@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.6.4",
+    "date": "2026-12-09",
+    "title": "Ordre universel des bits et bus fiables",
+    "changes": [
+      {
+        "kind": "fix",
+        "text": "Les broches et les cellules multibits affichent toujours le MSB en haut ou à gauche et le LSB en bas ou à droite, indépendamment de la rotation. Les valeurs et les connexions restent attachées aux mêmes indices logiques.",
+        "en": "Multibit pins and cells always display the MSB at the top or left and LSB at the bottom or right, regardless of rotation. Values and connections remain attached to the same logical indices."
+      },
+      {
+        "kind": "feature",
+        "text": "La permutation logique est distincte de l’apparence Bus/Bits, clairement indiquée dans l’éditeur de symboles et les infobulles. Les anciens réglages busBitOrder restent interprétés comme avant.",
+        "en": "Logical bit reversal is separate from Bus/Bits appearance and explicitly labeled in the symbol editor and tooltips. Legacy busBitOrder settings retain their behavior."
+      },
+      {
+        "kind": "fix",
+        "text": "Les sondes, les constantes, les séparateurs/assembleurs, les groupes natifs, les signatures de tests et l’inspecteur hiérarchique partagent les mêmes conventions de poids des bits.",
+        "en": "Probes, constants, splitters/mergers, native groups, test signatures and hierarchical debugging follow consistent bit-weight conventions."
+      }
+    ]
+  },
+  {
     "version": "0.6.3",
     "date": "2026-12-03",
     "title": "Débogage des instances",

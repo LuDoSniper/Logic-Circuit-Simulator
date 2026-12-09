@@ -1,3 +1,4 @@
+import { rotateLanePoint, type LanePoint } from "../BusBits"
 import { distSquaredToWaypointIfOver, drawWaypoint, GRID_STEP, NodeStyle, WAYPOINT_DIAMETER } from "../drawutils"
 import { isOutput } from "../TestSuite"
 import { HighImpedance, InteractionResult, isUnknown, LogicValue, Mode, Orientation, RepeatFunction, toLogicValue, Unknown } from "../utils"
@@ -89,8 +90,11 @@ export abstract class NodeBase<N extends Node> extends DrawableWithPosition {
         return bias + Math.abs(this._gridOffsetX) * GRID_STEP - this.component.unrotatedWidth / 2
     }
 
+    public get unprojectedLeadLength() { return this._leadLength }
+
     public get leadLength() {
-        return this._leadLength
+        // Slanted native symbols assign lead lengths to geometric slots (MUX, ALU).
+        return this.group?.visualSlot(this.asNode).unprojectedLeadLength ?? this._leadLength
     }
 
     public abstract get isConnected(): boolean
@@ -272,24 +276,21 @@ export abstract class NodeBase<N extends Node> extends DrawableWithPosition {
 
     public abstract get acceptsMoreConnections(): boolean
 
+    private get visualOffsets(): LanePoint {
+        return this.group?.visualOffsets(this.asNode) ?? [this._gridOffsetX,this._gridOffsetY]
+    }
+
     public get posXInParentTransform() {
-        return this.component.posX + this._gridOffsetX * GRID_STEP
+        return this.component.posX + this.visualOffsets[0] * GRID_STEP
     }
 
     public get posYInParentTransform() {
-        return this.component.posY + this._gridOffsetY * GRID_STEP
+        return this.component.posY + this.visualOffsets[1] * GRID_STEP
     }
 
     public updatePositionFromParent() {
         const component = this.component
-        const [appliedGridOffsetX, appliedGridOffsetY] = (() => {
-            switch (component.orient) {
-                case "e": return [+this._gridOffsetX, +this._gridOffsetY]
-                case "w": return [-this._gridOffsetX, -this._gridOffsetY]
-                case "s": return [-this._gridOffsetY, +this._gridOffsetX]
-                case "n": return [+this._gridOffsetY, -this._gridOffsetX]
-            }
-        })()
+        const [appliedGridOffsetX, appliedGridOffsetY] = rotateLanePoint(this.visualOffsets,component.orient)
         return super.trySetPosition(
             component.posX + appliedGridOffsetX * GRID_STEP,
             component.posY + appliedGridOffsetY * GRID_STEP,

@@ -1,6 +1,6 @@
 import * as t from "io-ts"
 import JSON5 from "json5"
-import { isBusPinGroup } from "../BusBits"
+import { isBusPinGroup, isWeightedLaneGroup, visualLaneIndex, type LanePoint } from "../BusBits"
 import type { ComponentForDef } from "../ComponentFactory"
 import type { ComponentKey, DefAndParams, LibraryButtonOptions, LibraryButtonProps, LibraryItem } from "../ComponentMenu"
 import { DrawParams, LogicEditor } from "../LogicEditor"
@@ -139,6 +139,27 @@ export class NodeGroup<TNode extends Node> {
     /** Grouping pins for layout does not necessarily make them a data bus. */
     public get isBusPort(): boolean {
         return isBusPinGroup(this.parent.def.type, this.name, this._nodes.length)
+    }
+
+    /** Select a geometric slot without changing the identity of the logical node. */
+    public visualSlot(node: Node): Node {
+        const original = node
+        const nodes = this._nodes
+        if (!isWeightedLaneGroup(this.parent.def.type,this.name,nodes.length,this.hasNameOverrides)) return original
+        const first = nodes[0], last = nodes[nodes.length-1]
+        const horizontal = first.gridOffsetY === last.gridOffsetY
+        const vertical = first.gridOffsetX === last.gridOffsetX
+        if (horizontal === vertical) return original
+        if (!nodes.every(n => n.orient === first.orient && (horizontal ? n.gridOffsetY === first.gridOffsetY : n.gridOffsetX === first.gridOffsetX))) return original
+        const index = this.indexOf(node)
+        if (index < 0) return original
+        const slot = visualLaneIndex(index,nodes.length,[first.gridOffsetX,first.gridOffsetY],[last.gridOffsetX,last.gridOffsetY],this.parent.orient)
+        return nodes[slot]
+    }
+
+    public visualOffsets(node: Node): LanePoint {
+        const peer = this.visualSlot(node)
+        return [peer.gridOffsetX,peer.gridOffsetY]
     }
 
     /** A compact bus terminal exposes all its lanes at a single connection point. */
@@ -413,6 +434,9 @@ export abstract class ComponentBase<
         // generate the input and output nodes
         [this.inputs, this.inputGroups] = this.makeNodes(ins, inputSpecs, NodeIn) as [TInputNodes, Map<string, NodeGroup<NodeIn>>];
         [this.outputs, this.outputGroups] = this.makeNodes(outs, outputSpecs, NodeOut) as [TOutputNodes, Map<string, NodeGroup<NodeOut>>]
+
+        // All group members now exist, so resolve the visual slots once before any wire is loaded.
+        this.updateNodePositions()
 
         // setNeedsRecalc with a force propadation is needed:
         // * the forced propagation allows the current value (e.g. for InputBits)
@@ -1388,8 +1412,10 @@ export abstract class ComponentBase<
     }
 
     public override doSetOrient(orient: Orientation) {
+        const changed = this.orient !== orient
         super.doSetOrient(orient)
         this.updateNodePositions()
+        if (changed) for (const node of this.allNodes()) for (const wire of node.connectedWires) wire.invalidateWirePath()
     }
 
     public destroy() {

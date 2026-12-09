@@ -90,8 +90,11 @@ export abstract class NodeBase<N extends Node> extends DrawableWithPosition {
         return bias + Math.abs(this._gridOffsetX) * GRID_STEP - this.component.unrotatedWidth / 2
     }
 
+    public get unprojectedLeadLength() { return this._leadLength }
+
     public get leadLength() {
-        return this._leadLength
+        // Slanted native symbols assign lead lengths to geometric slots (MUX, ALU).
+        return this.group?.visualSlot(this.asNode).unprojectedLeadLength ?? this._leadLength
     }
 
     public abstract get isConnected(): boolean

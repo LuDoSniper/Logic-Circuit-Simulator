@@ -293,7 +293,7 @@ async function exerciseISAResults(evaluate, call) {
         await delay(150)
         const decoded=await evaluate("("+inspect.toString()+")()")
         const stable=await evaluate(`(() => {const d=window.Logic.singleton.html.rootDiv.querySelector(".arch-dialog[open]");return [...d.querySelectorAll("pre.arch-result")].every((n,i)=>n===window.__isaResultNodes[i])})()`)
-        await fill(["Flux binaire MSB-first","MSB-first binary stream"],"01000001")
+        await fill(["Flux binaire MSB-first","MSB-first binary stream"],"0100 00 01")
         await click("button",["Décoder","Decode"])
         await delay(150)
         const changed=await evaluate("("+inspect.toString()+")()")
@@ -323,7 +323,13 @@ async function exerciseISAResults(evaluate, call) {
         assert.ok(readable(enc),theme+" encoding not readable: "+JSON.stringify(enc))
         assert.ok(readable(dec),theme+" automatic decoding not readable: "+JSON.stringify(dec))
         assert.ok(readable(manual),theme+" manual decoding not readable: "+JSON.stringify(manual))
-        for(const text of ["8 bits","opcode: 0100","A: 10 — R2","B: 01 — R1"])assert.ok(manual.text.includes(text),theme+" missing "+text)
+        const expected=["ADD R2, R1","ok · 8 bits","opcode: 0100 — 4","A: 10 — R2","B: 01 — R1","Addition"]
+        for(const output of [dec,manual]){
+            assert.deepEqual(output.text.split("\n"),expected,theme+" actual multiline decoding")
+            assert.ok(!output.text.includes("\\n"),theme+" literal newline escape")
+        }
+        assert.equal(changed.stream,"01000001",theme+" whitespace normalization")
+        assert.equal(unknown.results.find(r=>r.text.includes("Unknown instruction")).text,"Unknown instruction\nunknown · 0 bits",theme+" multiline unknown instruction")
     }
 }
 

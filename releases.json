@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.7.2",
+    "date": "2026-12-10",
+    "title": "Retours à la ligne du décodeur ISA",
+    "changes": [
+      {
+        "kind": "fix",
+        "text": "Les détails du décodage et les erreurs utilisent de vrais retours à la ligne. Les espaces dans le flux binaire sont ignorés. Tests de non-régression en thèmes clair et sombre.",
+        "en": "Decoding details and errors use real line breaks. Whitespace in the binary stream is ignored. Regression tests in light and dark themes."
+      }
+    ]
+  },
+  {
     "version": "0.7.1",
     "date": "2026-12-10",
     "title": "Résultats de l’atelier ISA lisibles",

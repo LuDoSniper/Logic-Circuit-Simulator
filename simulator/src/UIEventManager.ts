@@ -6,6 +6,7 @@ import { Drawable, DrawableWithDraggablePosition, DrawableWithPosition, MenuData
 import { Node, NodeBase } from "./components/Node"
 import { Waypoint, Wire } from './components/Wire'
 import { Probe } from "./components/Probe"
+import { semanticTooltipText } from "./SignalSemantics"
 import { distSquared, DrawZIndex, GRID_STEP, setColorPointerOverIsDanger } from "./drawutils"
 import { applyModifiersTo, button, cls, emptyMod, li, Modifier, ModifierObject, mods, span, type } from './htmlgen'
 import { IconName, makeIcon } from './images'
@@ -1289,7 +1290,13 @@ class EditHandlers extends ToolHandlers {
         if ((comp instanceof ComponentBase) && comp.state === ComponentState.DEAD) {
             return
         }
-        const tooltip = comp.makeTooltip()
+        const originalTooltip = comp.makeTooltip()
+        const initialSemantic = semanticTooltipText(comp,editor.architectureProject)
+        const semantic = document.createElement("div")
+        semantic.className = "arch-signal-tooltip"
+        semantic.textContent = initialSemantic
+        semantic.hidden = !initialSemantic
+        const tooltip = initialSemantic ? mods(originalTooltip ?? emptyMod,semantic) : originalTooltip
         if (tooltip !== undefined) {
             const rect = () => {
                 const containerRect = editor.html.canvasContainer.getBoundingClientRect()
@@ -1302,7 +1309,7 @@ class EditHandlers extends ToolHandlers {
                         : [(editor.pointerX + dx) * f, (editor.pointerY + dy) * f, 4, 4]
                 return new DOMRect(containerRect.x + cx - w / 2, containerRect.y + cy - h / 2, w, h)
             }
-            const refresh = (comp instanceof Wire || comp instanceof Probe) && comp.busTooltipValues !== undefined ? () => {
+            const refreshRaw = (comp instanceof Wire || comp instanceof Probe) && comp.busTooltipValues !== undefined ? () => {
                 const values = comp.busTooltipValues
                 const host = editor.html.tooltipContents
                 if (!values || editor.options.hideTooltips) {
@@ -1318,6 +1325,13 @@ class EditHandlers extends ToolHandlers {
                 destination.style.display = values.source === values.target ? "none" : ""
                 return true
             } : undefined
+            const refresh = initialSemantic ? () => {
+                const rawChanged = refreshRaw?.() ?? false
+                const next = semanticTooltipText(comp,editor.architectureProject)
+                const changed = next !== semantic.textContent
+                if(changed){semantic.textContent=next;semantic.hidden=!next}
+                return changed || rawChanged
+            } : refreshRaw
             editor.eventMgr.makeTooltip(tooltip, rect, refresh)
         }
     }

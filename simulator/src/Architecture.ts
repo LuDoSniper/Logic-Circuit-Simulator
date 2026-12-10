@@ -3,7 +3,7 @@ export type Field = { name: string, offset: number, width: number, fixed?: strin
 export type Condition = { left: string, op: "eq" | "ne", right: string, literal?: boolean }
 export type Instruction = { id: string, name: string, bits: number, syntax: string, description: string, priority: number, fields: Field[], conditions: Condition[] }
 export type Architecture = { id: string, name: string, description: string, version: string, wordBits: number, addressUnitBits: number, registers: Record<string,string>, flags: Record<string,string>, instructions: Instruction[] }
-export type SemanticType = { id: string, name: string, description: string, kind: "enum" | "fields" | "mask" | "isa", entries?: Record<string,string>, fields?: (Field & { interpretation?: string })[], architecture?: string }
+export type SemanticType = { id: string, name: string, description: string, kind: "enum" | "fields" | "mask" | "isa", entries?: Record<string,string>, entryDescriptions?: Record<string,string>, fields?: (Field & { interpretation?: string })[], architecture?: string }
 export type SignalAnnotation = { path: string[], direction: "in" | "out", group: string, width: number, type: string, inline: boolean }
 export type ArchitectureProject = { schema: 1, architectures: Architecture[], types: SemanticType[], annotations: SignalAnnotation[] }
 export const emptyArchitectureProject = (): ArchitectureProject => ({schema:1,architectures:[],types:[],annotations:[]})
@@ -39,6 +39,7 @@ export function architectureShape(x: unknown): x is Architecture {
 function typeShape(x: unknown): x is SemanticType {
     return obj(x)&&ident(x.id)&&str(x.name)&&str(x.description)&&["enum","fields","mask","isa"].includes(String(x.kind))&&
         (x.entries===undefined||dict(x.entries,(k,v)=>binary(k)&&k.length<=wordWidth&&str(v)))&&
+        (x.entryDescriptions===undefined||dict(x.entryDescriptions,(k,v)=>binary(k)&&k.length<=wordWidth&&str(v)))&&
         (x.fields===undefined||(Array.isArray(x.fields)&&x.fields.length<=wordWidth&&x.fields.every(f=>fieldShape(f)&&((f as Field & {interpretation?:unknown}).interpretation===undefined||ident((f as Field & {interpretation?:unknown}).interpretation)))))&&
         (x.architecture===undefined||ident(x.architecture))
 }
@@ -240,12 +241,12 @@ export function interpret(p:ArchitectureProject,type:string,bits:string,depth=0)
     if(type==="ascii")return bits.length===8&&Number("0b"+bits)<128?make(JSON.stringify(String.fromCharCode(Number("0b"+bits)))):make("ASCII requires an 8-bit ASCII code",[],false)
     const t=p.types.find(t=>t.id===type)
     if(!t)return make("Missing semantic type",[],false)
-    if(t.kind==="enum")return own(t.entries??{},bits)?make(t.entries![bits],[t.description].filter(Boolean)):make("Unknown enumeration value",[],false)
+    if(t.kind==="enum")return own(t.entries??{},bits)?make(t.entries![bits],[t.entryDescriptions?.[bits]??"",t.description].filter(Boolean)):make("Unknown enumeration value",[],false)
     if(t.kind==="mask"){
-        const entries=Object.entries(t.entries??{}).filter(([k])=>k.length===bits.length)
+        const entries=Object.entries(t.entries??{}).filter(([k])=>k.length===bits.length).sort(([a],[b])=>a.localeCompare(b))
         if(!entries.length)return make("Mask width mismatch",[],false)
-        const n=BigInt("0b"+bits),labels=entries.filter(([k])=>(n&BigInt("0b"+k))===BigInt("0b"+k)).map(([,v])=>v)
-        return make(labels.join(" | ")||"—",[t.description].filter(Boolean))
+        const n=BigInt("0b"+bits),matched=entries.filter(([k])=>(n&BigInt("0b"+k))===BigInt("0b"+k))
+        return make(matched.map(([,v])=>v).join(" | ")||"—",[...matched.map(([k,v])=>t.entryDescriptions?.[k]?v+": "+t.entryDescriptions[k]:""),t.description].filter(Boolean))
     }
     if(t.kind==="isa"){
         const a=p.architectures.find(a=>a.id===t.architecture)

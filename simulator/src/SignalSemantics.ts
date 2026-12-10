@@ -80,6 +80,7 @@ export function drawableSignals(d:Drawable):LiveSignal[]{
     return []
 }
 export function semanticTooltipText(d:Drawable,p:ArchitectureProject):string{
+    if(!p.annotations.length)return ""
     return drawableSignals(d).flatMap(s=>{
         const a=findAnnotation(p,s)
         if(!a)return []
@@ -88,6 +89,7 @@ export function semanticTooltipText(d:Drawable,p:ArchitectureProject):string{
     }).join("\n")
 }
 export function inlineSignalText(c:Component,p:ArchitectureProject):string|undefined{
+    if(!p.annotations.length)return undefined
     for(const s of componentSignals(c)){
         const a=findAnnotation(p,s)
         if(a?.inline){const result=interpret(p,a.type,signalBits(s));return (result.valid?"":"⚠ ")+result.text}

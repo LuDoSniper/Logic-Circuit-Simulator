@@ -282,6 +282,8 @@ async function exerciseISAResults(evaluate, call) {
     const report=[]
     for(const theme of ["light","dark"]){
         await evaluate("("+setup.toString()+")("+JSON.stringify(theme)+")")
+        const original=await evaluate(`(() => {const d=window.Logic.singleton.html.rootDiv.querySelector(".arch-dialog[open]");const pre=d.querySelectorAll("pre.arch-result");window.__isaResultNodes=[...pre];return pre.length})()`)
+        assert.equal(original,2,theme+" persistent output regions")
         await fill(["A"],"R2")
         await fill(["B"],"R1")
         await click("button",["Encoder","Encode"])
@@ -290,13 +292,30 @@ async function exerciseISAResults(evaluate, call) {
         await click("button",["Décoder","Decode"])
         await delay(150)
         const decoded=await evaluate("("+inspect.toString()+")()")
-        report.push({theme,encoded,decoded})
+        const stable=await evaluate(`(() => {const d=window.Logic.singleton.html.rootDiv.querySelector(".arch-dialog[open]");return [...d.querySelectorAll("pre.arch-result")].every((n,i)=>n===window.__isaResultNodes[i])})()`)
+        await fill(["Flux binaire MSB-first","MSB-first binary stream"],"01000001")
+        await click("button",["Décoder","Decode"])
+        await delay(150)
+        const changed=await evaluate("("+inspect.toString()+")()")
+        await fill(["Flux binaire MSB-first","MSB-first binary stream"],"11111111")
+        await click("button",["Décoder","Decode"])
+        await delay(150)
+        const unknown=await evaluate("("+inspect.toString()+")()")
+        await fill(["B"],"R9")
+        await click("button",["Encoder","Encode"])
+        await delay(150)
+        const invalid=await evaluate("("+inspect.toString()+")()")
+        report.push({theme,encoded,decoded,stable,changed,unknown,invalid})
         await evaluate('window.Logic.singleton.html.rootDiv.querySelector(".arch-dialog[open]").close(); true')
         await delay(50)
     }
     console.log("ISA visibility diagnostics "+JSON.stringify(report))
     const readable=r=>r&&r.visible&&r.contrast>=4.5&&r.display!=="none"&&r.visibility==="visible"&&Number(r.opacity)>0
-    for(const {theme,encoded,decoded} of report){
+    for(const {theme,encoded,decoded,stable,changed,unknown,invalid} of report){
+        assert.ok(stable,theme+" encoder/decoder replaced result DOM")
+        assert.ok(readable(changed.results.find(r=>r.text.includes("ADD R0, R1"))),theme+" manual stream edit not readable")
+        assert.ok(readable(unknown.results.find(r=>r.text.includes("Unknown instruction"))),theme+" decode error not readable")
+        assert.ok(readable(invalid.results.find(r=>r.text.includes("Error:"))),theme+" encoding error not readable")
         assert.equal(encoded.stream,"01001001",theme+" encoded stream")
         const enc=encoded.results.find(r=>r.text.includes("01001001 · 0x49"))
         const dec=encoded.results.find(r=>r.text.includes("ADD R2, R1"))

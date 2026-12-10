@@ -216,6 +216,117 @@ async function exerciseSimulator() {
     return {combinations,nested:true,sandbox:true,or16:true,workbench:true}
 }
 
+/** Check what the user can actually read, not only whether a text node exists. */
+async function exerciseISAResults(evaluate, call) {
+    await call("Emulation.setDeviceMetricsOverride",{width:1280,height:720,deviceScaleFactor:1,mobile:false})
+    const setup=theme=>{
+        const editor=window.Logic.singleton
+        editor.setThemePreference(theme)
+        editor.setArchitectureProject({schema:1,architectures:[{
+            id:"add-repro",name:"ADD regression",description:"",version:"1",wordBits:8,addressUnitBits:8,
+            registers:{"00":"R0","01":"R1","10":"R2","11":"R3"},flags:{},instructions:[{
+                id:"add",name:"ADD",bits:8,syntax:"ADD {A}, {B}",description:"Addition",priority:0,conditions:[],fields:[
+                    {name:"opcode",offset:0,width:4,fixed:"0100"},
+                    {name:"A",offset:4,width:2,register:true},
+                    {name:"B",offset:6,width:2,register:true}
+                ]
+            }]
+        }],types:[],annotations:[]})
+        editor.openArchitectureWorkbench()
+    }
+    const controlPoint=(kind,name)=>{
+        const d=window.Logic.singleton.html.rootDiv.querySelector(".arch-dialog[open]")
+        if(!d)throw Error("No workbench")
+        const node=kind==="button"?[...d.querySelectorAll("button")].find(b=>name.includes(b.textContent.trim())):
+            [...d.querySelectorAll("label")].find(l=>name.includes(l.querySelector("span")?.textContent))?.querySelector("input")
+        if(!node)throw Error("Missing "+kind+" "+name)
+        node.scrollIntoView({block:"center",inline:"nearest"})
+        const r=node.getBoundingClientRect()
+        return {x:r.x+r.width/2,y:r.y+r.height/2}
+    }
+    const click=async(kind,names)=>{
+        const p=await evaluate("("+controlPoint.toString()+")("+JSON.stringify(kind)+","+JSON.stringify(names)+")")
+        await call("Input.dispatchMouseEvent",{type:"mousePressed",x:p.x,y:p.y,button:"left",clickCount:1})
+        await call("Input.dispatchMouseEvent",{type:"mouseReleased",x:p.x,y:p.y,button:"left",clickCount:1})
+    }
+    const fill=async(names,value)=>{
+        await click("input",names)
+        await call("Input.dispatchKeyEvent",{type:"keyDown",key:"a",code:"KeyA",modifiers:2,windowsVirtualKeyCode:65})
+        await call("Input.dispatchKeyEvent",{type:"keyUp",key:"a",code:"KeyA",modifiers:2,windowsVirtualKeyCode:65})
+        await call("Input.insertText",{text:value})
+    }
+    const inspect=()=>{
+        const d=window.Logic.singleton.html.rootDiv.querySelector(".arch-dialog[open]")
+        const results=[...d.querySelectorAll("pre.arch-result")]
+        function luminance(color){
+            const parts=color.match(/[\d.]+/g).slice(0,3).map(Number).map(n=>n/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4)
+            return .2126*parts[0]+.7152*parts[1]+.0722*parts[2]
+        }
+        const report=el=>{
+            const style=getComputedStyle(el)
+            const a=luminance(style.color),b=luminance(style.backgroundColor)
+            const contrast=(Math.max(a,b)+.05)/(Math.min(a,b)+.05)
+            const range=document.createRange();range.selectNodeContents(el)
+            const rects=[...range.getClientRects()].filter(r=>r.width>0&&r.height>0)
+            const clips=[]
+            for(let parent=el;parent;parent=parent.parentElement){
+                const s=getComputedStyle(parent)
+                if(["hidden","auto","scroll","clip"].includes(s.overflowY)||["hidden","auto","scroll","clip"].includes(s.overflowX))clips.push(parent.getBoundingClientRect())
+            }
+            const visible=rects.length>0&&rects.every(r=>r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&clips.every(c=>r.top>=c.top-1&&r.bottom<=c.bottom+1&&r.left>=c.left-1&&r.right<=c.right+1)&&el.contains(el.getRootNode().elementFromPoint(r.left+r.width/2,r.top+r.height/2)))
+            return {text:el.textContent,color:style.color,background:style.backgroundColor,contrast:Number(contrast.toFixed(2)),visible,display:style.display,visibility:style.visibility,opacity:style.opacity}
+        }
+        const stream=[...d.querySelectorAll("label")].find(l=>["Flux binaire MSB-first","MSB-first binary stream"].includes(l.querySelector("span")?.textContent))?.querySelector("input")?.value
+        return {stream,results:results.map(report)}
+    }
+    const report=[]
+    for(const theme of ["light","dark"]){
+        await evaluate("("+setup.toString()+")("+JSON.stringify(theme)+")")
+        const original=await evaluate(`(() => {const d=window.Logic.singleton.html.rootDiv.querySelector(".arch-dialog[open]");const pre=d.querySelectorAll("pre.arch-result");window.__isaResultNodes=[...pre];return pre.length})()`)
+        assert.equal(original,2,theme+" persistent output regions")
+        await fill(["A"],"R2")
+        await fill(["B"],"R1")
+        await click("button",["Encoder","Encode"])
+        await delay(150)
+        const encoded=await evaluate("("+inspect.toString()+")()")
+        await click("button",["Décoder","Decode"])
+        await delay(150)
+        const decoded=await evaluate("("+inspect.toString()+")()")
+        const stable=await evaluate(`(() => {const d=window.Logic.singleton.html.rootDiv.querySelector(".arch-dialog[open]");return [...d.querySelectorAll("pre.arch-result")].every((n,i)=>n===window.__isaResultNodes[i])})()`)
+        await fill(["Flux binaire MSB-first","MSB-first binary stream"],"01000001")
+        await click("button",["Décoder","Decode"])
+        await delay(150)
+        const changed=await evaluate("("+inspect.toString()+")()")
+        await fill(["Flux binaire MSB-first","MSB-first binary stream"],"11111111")
+        await click("button",["Décoder","Decode"])
+        await delay(150)
+        const unknown=await evaluate("("+inspect.toString()+")()")
+        await fill(["B"],"R9")
+        await click("button",["Encoder","Encode"])
+        await delay(150)
+        const invalid=await evaluate("("+inspect.toString()+")()")
+        report.push({theme,encoded,decoded,stable,changed,unknown,invalid})
+        await evaluate('window.Logic.singleton.html.rootDiv.querySelector(".arch-dialog[open]").close(); true')
+        await delay(50)
+    }
+    console.log("ISA visibility diagnostics "+JSON.stringify(report))
+    const readable=r=>r&&r.visible&&r.contrast>=4.5&&r.display!=="none"&&r.visibility==="visible"&&Number(r.opacity)>0
+    for(const {theme,encoded,decoded,stable,changed,unknown,invalid} of report){
+        assert.ok(stable,theme+" encoder/decoder replaced result DOM")
+        assert.ok(readable(changed.results.find(r=>r.text.includes("ADD R0, R1"))),theme+" manual stream edit not readable")
+        assert.ok(readable(unknown.results.find(r=>r.text.includes("Unknown instruction"))),theme+" decode error not readable")
+        assert.ok(readable(invalid.results.find(r=>r.text.includes("Error:"))),theme+" encoding error not readable")
+        assert.equal(encoded.stream,"01001001",theme+" encoded stream")
+        const enc=encoded.results.find(r=>r.text.includes("01001001 · 0x49"))
+        const dec=encoded.results.find(r=>r.text.includes("ADD R2, R1"))
+        const manual=decoded.results.find(r=>r.text.includes("ADD R2, R1"))
+        assert.ok(readable(enc),theme+" encoding not readable: "+JSON.stringify(enc))
+        assert.ok(readable(dec),theme+" automatic decoding not readable: "+JSON.stringify(dec))
+        assert.ok(readable(manual),theme+" manual decoding not readable: "+JSON.stringify(manual))
+        for(const text of ["8 bits","opcode: 0100","A: 10 — R2","B: 01 — R1"])assert.ok(manual.text.includes(text),theme+" missing "+text)
+    }
+}
+
 test("production browser: actual lane geometry, live wiring, legacy JSON and nested test sandbox", {timeout:90000}, async t=>{
     if(!chrome || !existsSync(join(root,"index-dist.html"))) {
         if(process.env.CI) throw new Error("CI requires Chrome and npm run bundle for the runtime regression")
@@ -263,4 +374,5 @@ test("production browser: actual lane geometry, live wiring, legacy JSON and nes
     await until(()=>evaluate("document.readyState === 'complete' && !!window.Logic?.singleton?.html?.mainCanvas"))
     const result=await evaluate("("+exerciseSimulator.toString()+")()")
     assert.deepEqual(result,{combinations:144,nested:true,sandbox:true,or16:true,workbench:true})
+    await exerciseISAResults(evaluate,call)
 })

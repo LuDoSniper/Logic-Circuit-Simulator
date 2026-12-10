@@ -154,12 +154,81 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
                 editor.append(row(select(names,c.left,v=>change(()=>{c.left=v})),select([["eq","="],["ne","≠"]],c.op,v=>change(()=>{c.op=v as "eq"|"ne"})),select([["field",tr("Champ","Field")],["literal",tr("Binaire","Binary")]],c.literal?"literal":"field",v=>change(()=>{c.literal=v==="literal";c.right=c.literal?"0":i.fields[0]?.name??""})),c.literal?input(c.right,v=>change(()=>{c.right=v})):select(names,c.right,v=>change(()=>{c.right=v})),btn("×",()=>change(()=>i.conditions.splice(index,1)))))
             }
             editor.append(btn("+ "+tr("Condition","Condition"),()=>change(()=>i.conditions.push({left:i.fields[0]?.name??"",op:"eq",right:i.fields[0]?.name??""}))))
-            editor.append(el("h3",tr("Encodeur interactif","Interactive encoder")))
-            for(const f of i.fields.filter(f=>f.fixed===undefined))editor.append(label(f.name,input(encodeValues[f.name]??"",v=>{encodeValues[f.name]=v;encoded="";encodeError=""})))
-            editor.append(el("p",tr("Nombres décimaux, 0x… ou 0b… ; nom de registre pour les champs registre.","Decimal, 0x… or 0b…; register name for register fields."),"arch-muted"),btn(tr("Encoder","Encode"),()=>change(()=>{try{const err=validateArchitecture(a);if(err.length)throw Error(err.join("\n"));encoded=encode(a,i.id,encodeValues);decodeWord=encoded;encodeError=""}catch(e){encoded="";encodeError=String(e)}})),el("pre",encodeError||(encoded?encoded+" · "+hexValue(encoded):"—"),"arch-result"))
         }
-        body.append(el("h3",tr("Aperçu de décodage","Decode preview")),label(tr("Flux binaire MSB-first","MSB-first binary stream"),input(decodeWord,v=>{decodeWord=v.replace(/\s/g,"").toUpperCase()})),btn(tr("Décoder","Decode"),render))
-        if(decodeWord){const invalid=validateArchitecture(a);if(invalid.length)body.append(el("pre",invalid.join("\n"),"arch-result"));else{const d=decode(a,decodeWord);body.append(el("pre",[d.text,d.status+" · "+d.bits+" bits",...d.details, d.bits&&decodeWord.length>d.bits?tr("Reste : ","Remaining: ")+decodeWord.slice(d.bits):""].filter(Boolean).join("\n"),"arch-result"))}}
+
+        // Test the ISA without replacing the editor DOM (and its scroll/focus state).
+        const playground=el("section","","arch-playground")
+        const controls=el("div","","arch-preview-grid")
+        const encodePanel=el("section","","arch-preview-panel")
+        const decodePanel=el("section","","arch-preview-panel")
+        const results=el("div","","arch-preview-grid arch-preview-results")
+        const encodeResult=el("pre","","arch-result arch-encode-result")
+        const decodeResult=el("pre","","arch-result arch-decode-result")
+        for(const result of [encodeResult,decodeResult]){
+            result.setAttribute("role","status")
+            result.setAttribute("aria-live","polite")
+            result.setAttribute("aria-atomic","true")
+        }
+        const encOutput=el("section","","arch-preview-panel")
+        encOutput.append(el("h3",tr("Résultat de l’encodage","Encoding result")),encodeResult)
+        const decOutput=el("section","","arch-preview-panel")
+        decOutput.append(el("h3",tr("Résultat du décodage","Decoding result")),decodeResult)
+        results.append(encOutput,decOutput)
+        const stream=input(decodeWord,v=>{decodeWord=v.replace(/\\s/g,"").toUpperCase()})
+        const refreshEncode=()=>{
+            encodeResult.textContent=encodeError||(encoded?encoded+" · "+hexValue(encoded):tr("Aucun encodage pour le moment.","No encoding yet."))
+        }
+        const refreshDecode=()=>{
+            if(!decodeWord){
+                decodeResult.textContent=tr("Saisissez un flux binaire à décoder.","Enter a binary stream to decode.")
+                return
+            }
+            const invalid=validateArchitecture(a)
+            if(invalid.length){decodeResult.textContent=invalid.join("\\n");return}
+            const d=decode(a,decodeWord)
+            decodeResult.textContent=[d.text,d.status+" · "+d.bits+" bits",...d.details,d.bits&&decodeWord.length>d.bits?tr("Reste : ","Remaining: ")+decodeWord.slice(d.bits):""].filter(Boolean).join("\\n")
+        }
+        const reveal=(result:HTMLElement)=>{
+            // Show both outputs when they fit; on a very small screen prefer the requested one.
+            const available=content.clientHeight
+            const target=results.getBoundingClientRect().height<=available-16?results:result
+            target.scrollIntoView({block:"nearest",inline:"nearest"})
+        }
+        encodePanel.append(el("h3",tr("Encodeur interactif","Interactive encoder")))
+        if(i){
+            const operands=new Map<string,HTMLInputElement>()
+            for(const f of i.fields.filter(f=>f.fixed===undefined)){
+                const control=input(encodeValues[f.name]??"",v=>{encodeValues[f.name]=v;encoded="";encodeError="";refreshEncode()})
+                operands.set(f.name,control)
+                encodePanel.append(label(f.name,control))
+            }
+            encodePanel.append(el("p",tr("Nombres décimaux, 0x… ou 0b… ; nom de registre pour les champs registre.","Decimal, 0x… or 0b…; register name for register fields."),"arch-muted"),btn(tr("Encoder","Encode"),()=>{
+                // Read the controls themselves, including the last focused operand.
+                for(const [name,control] of operands)encodeValues[name]=control.value
+                try{
+                    const err=validateArchitecture(a)
+                    if(err.length)throw Error(err.join("\\n"))
+                    encoded=encode(a,i.id,encodeValues)
+                    decodeWord=encoded
+                    stream.value=encoded
+                    encodeError=""
+                    refreshDecode()
+                }catch(e){encoded="";encodeError=String(e)}
+                refreshEncode()
+                reveal(encodeResult)
+            }))
+        }else encodePanel.append(el("p",tr("Sélectionnez une instruction à encoder.","Select an instruction to encode."),"arch-muted"))
+        decodePanel.append(el("h3",tr("Aperçu de décodage","Decode preview")),label(tr("Flux binaire MSB-first","MSB-first binary stream"),stream),btn(tr("Décoder","Decode"),()=>{
+            decodeWord=stream.value.replace(/\\s/g,"").toUpperCase()
+            stream.value=decodeWord
+            refreshDecode()
+            reveal(decodeResult)
+        }))
+        controls.append(encodePanel,decodePanel)
+        playground.append(controls,results)
+        body.append(playground)
+        refreshEncode()
+        refreshDecode()
     }
     function renderTypes(){
         const sidebar=el("aside","","arch-sidebar"),body=el("section","","arch-body")

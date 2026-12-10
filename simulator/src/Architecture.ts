@@ -204,12 +204,13 @@ export function decode(a:Architecture,word:string):Decoded {
     if(complete.length>1)return fallback("ambiguous","Ambiguous instruction: "+complete.map(x=>x.i.name).join(", "))
     if(top.some(x=>x.m===undefined))return word.includes("?")||word.includes("Z")?fallback("indeterminate","Unknown signal bits"):fallback("truncated","Incomplete instruction")
     const i=complete[0].i,fields=Object.fromEntries(i.fields.map(f=>[f.name,fieldBits(word,f)]))
+    if(i.fields.some(f=>f.register&&!own(a.registers,fields[f.name])))return fallback("unknown","Unknown register encoding")
     const text=i.syntax.replace(/\{([^{}]+)\}/g,(_,name:string)=>fieldText(a,i.fields.find(f=>f.name===name)!,fields[name]))
     return {status:"ok",text,bits:i.bits,instruction:i,fields,details:[...i.fields.map(f=>f.name+": "+fields[f.name]+" — "+fieldText(a,f,fields[f.name])+(f.description?" · "+f.description:"")),i.description].filter(Boolean)}
 }
 function encodeValue(a:Architecture,f:Field,raw:string):string {
     if(f.register){const entry=Object.entries(a.registers).find(([k,v])=>k.length===f.width&&v===raw);if(entry)return entry[0]}
-    if(binary(raw)&&raw.length===f.width)return raw
+    if(/^0[bB][01]+$/.test(raw)&&raw.length===f.width+2)return raw.slice(2)
     if(!/^(?:-?[0-9]+|0[xX][0-9a-fA-F]+|0[bB][01]+)$/.test(raw))throw Error(f.name+": invalid number/register")
     const n=BigInt(raw),limit=1n<<BigInt(f.width),min=f.signed?-(limit>>1n):0n,max=f.signed?(limit>>1n)-1n:limit-1n
     if(n<min||n>max)throw Error(f.name+": out of range")

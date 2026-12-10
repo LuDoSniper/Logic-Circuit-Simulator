@@ -10,8 +10,11 @@ function el<K extends keyof HTMLElementTagNameMap>(tag:K,text="",cls=""):HTMLEle
 }
 const uid=()=> "id-"+(globalThis.crypto?.randomUUID?.()??Math.random().toString(36).slice(2))
 function btn(text:string,fn:()=>void,cls=""){const b=el("button",text,cls);b.type="button";b.onclick=fn;return b}
-function input(value:string,change:(v:string)=>void,type="text"){const e=el("input");e.type=type;e.value=value;e.onchange=()=>change(e.value);return e}
-function area(value:string,change:(v:string)=>void){const e=el("textarea");e.value=value;e.onchange=()=>change(e.value);return e}
+// Keep the focused text control and neighboring buttons mounted during text edits.
+let textEdit=false
+function textChange(fn:()=>void){textEdit=true;try{fn()}finally{textEdit=false}}
+function input(value:string,change:(v:string)=>void,type="text"){const e=el("input");e.type=type;e.value=value;e.onchange=()=>textChange(()=>change(e.value));return e}
+function area(value:string,change:(v:string)=>void){const e=el("textarea");e.value=value;e.onchange=()=>textChange(()=>change(e.value));return e}
 function num(value:number,change:(v:number)=>void,min=0,max=256){const e=input(String(value),v=>change(Number(v)),"number");e.min=String(min);e.max=String(max);e.step="1";return e}
 function check(value:boolean,change:(v:boolean)=>void){const e=el("input");e.type="checkbox";e.checked=value;e.onchange=()=>change(e.checked);return e}
 function select(items:[string,string][],value:string,change:(v:string)=>void){
@@ -43,7 +46,8 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
         status.textContent=draft.architectures.length+" ISA · "+draft.types.length+" "+tr("types","types")+" · "+draft.annotations.length+" "+tr("liaisons","bindings")
         apply.disabled=list.length>0
     }
-    const change=(fn:()=>void)=>{fn();render()}
+    let refreshVisual=()=>{}
+    const change=(fn:()=>void)=>{fn();if(textEdit){refreshErrors();refreshVisual()}else render()}
     function fileImport(action:(data:unknown)=>void){
         const f=el("input");f.type="file";f.accept=".json,application/json"
         f.onchange=async()=>{try{const file=f.files?.[0];if(!file)return;if(file.size>2_000_000)throw Error("File too large");action(JSON.parse(await file.text()));render()}catch(e){void editor.appAlert(String(e))}}
@@ -71,9 +75,9 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
         const update=(i:number,key:string,value:string)=>{
             const next=entries.slice();next[i]=[key,value]
             if(new Set(next.map(([k])=>k)).size!==next.length){void editor.appAlert(tr("Clé déjà utilisée","Duplicate key"));render();return}
-            change(()=>changeMap(Object.fromEntries(next)))
+            change(()=>{entries[i]=[key,value];changeMap(Object.fromEntries(entries))})
         }
-        entries.forEach(([key,value],i)=>section.append(row(input(key,k=>update(i,k,value)),input(value,v=>update(i,key,v)),btn("×",()=>change(()=>changeMap(Object.fromEntries(entries.filter((_,j)=>i!==j))))))))
+        entries.forEach(([key,value],i)=>section.append(row(input(key,k=>update(i,k,entries[i][1])),input(value,v=>update(i,entries[i][0],v)),btn("×",()=>change(()=>changeMap(Object.fromEntries(entries.filter((_,j)=>i!==j))))))))
         section.append(btn("+ "+tr("Entrée","Entry"),()=>change(()=>{
             let key=defaultKey,n=0
             while(Object.prototype.hasOwnProperty.call(values,key))key=defaultKey==="0"?(++n).toString(2):defaultKey+(++n)
@@ -81,14 +85,19 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
         })))
         host.append(section)
     }
-    function instructionFields(host:HTMLElement,fields:Field[],width:number,semantic=false){
+    function instructionFields(host:HTMLElement,fields:Field[],getWidth:()=>number,semantic=false){
         const strip=el("div","","arch-bitstrip")
+        const drawStrip=()=>{
+        strip.replaceChildren()
+        const width=getWidth()
         for(let i=0;i<Math.min(256,Math.max(1,width));i++){
             const f=fields.find(f=>i>=f.offset&&i<f.offset+f.width)
             const cell=el("div",f?.fixed?.[i-f.offset]??(f?"·":"?"),"arch-bit "+(!f?"unassigned":f.reserved?"reserved":f.fixed!==undefined?"fixed":"variable"))
             cell.title=(width-1-i)+" · "+(f?.name??tr("Non attribué","Unassigned"))
             cell.append(el("small",String(width-1-i)));strip.append(cell)
         }
+        }
+        drawStrip();refreshVisual=drawStrip
         host.append(strip,el("p",tr("Décalage depuis le MSB (0 = premier bit). Bleu : fixe, violet : opérande, gris : réservé.","Offset from MSB (0 = first bit). Blue: fixed, violet: operand, grey: reserved."),"arch-muted"))
         const table=el("div","","arch-fields")
         fields.forEach((f,i)=>{
@@ -102,7 +111,7 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
         })
         host.append(table,btn("+ "+tr("Champ","Field"),()=>change(()=>{
             const start=fields.reduce((n,f)=>Math.max(n,f.offset+f.width),0)
-            fields.push({name:"field"+fields.length,offset:Math.min(255,start),width:Math.max(1,Math.min(256-start,width-start))})
+            fields.push({name:"field"+fields.length,offset:Math.min(255,start),width:Math.max(1,Math.min(256-start,getWidth()-start))})
         })))
     }
     function typeOptions():[string,string][] {return [...builtins.map(k=>[k,k] as [string,string]),...draft.types.map(t=>[t.id,t.name] as [string,string])]}
@@ -138,7 +147,7 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
             const setI=(patch:Partial<Instruction>)=>change(()=>{Object.assign(i,patch);encoded="";encodeError=""})
             editor.append(row(label(tr("Mnémonique","Mnemonic"),input(i.name,v=>setI({name:v}))),label(tr("Longueur (bits)","Length (bits)"),num(i.bits,v=>setI({bits:v}),1)),label(tr("Priorité","Priority"),num(i.priority,v=>setI({priority:v}),-100000,100000)),btn(tr("Dupliquer","Duplicate"),()=>change(()=>{const copy=structuredClone(i);copy.id=uid();a.instructions.push(copy);insId=copy.id})),btn(tr("Supprimer","Delete"),()=>change(()=>{a.instructions=a.instructions.filter(x=>x!==i);insId=""}))))
             editor.append(label(tr("Syntaxe · {nom_du_champ}","Syntax · {field_name}"),input(i.syntax,v=>setI({syntax:v}))),label("Description",area(i.description,v=>setI({description:v}))))
-            instructionFields(editor,i.fields,i.bits)
+            instructionFields(editor,i.fields,()=>i.bits)
             editor.append(el("h3",tr("Conditions de décodage (ET)","Decode conditions (AND)")))
             const names=i.fields.map(f=>[f.name,f.name] as [string,string])
             for(const [index,c] of i.conditions.entries()){
@@ -149,7 +158,7 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
             for(const f of i.fields.filter(f=>f.fixed===undefined))editor.append(label(f.name,input(encodeValues[f.name]??"",v=>{encodeValues[f.name]=v;encoded="";encodeError=""})))
             editor.append(el("p",tr("Nombres décimaux, 0x… ou 0b… ; nom de registre pour les champs registre.","Decimal, 0x… or 0b…; register name for register fields."),"arch-muted"),btn(tr("Encoder","Encode"),()=>change(()=>{try{const err=validateArchitecture(a);if(err.length)throw Error(err.join("\n"));encoded=encode(a,i.id,encodeValues);decodeWord=encoded;encodeError=""}catch(e){encoded="";encodeError=String(e)}})),el("pre",encodeError||(encoded?encoded+" · "+hexValue(encoded):"—"),"arch-result"))
         }
-        body.append(el("h3",tr("Aperçu de décodage","Decode preview")),label(tr("Flux binaire MSB-first","MSB-first binary stream"),input(decodeWord,v=>change(()=>{decodeWord=v.replace(/\s/g,"").toUpperCase()}))))
+        body.append(el("h3",tr("Aperçu de décodage","Decode preview")),label(tr("Flux binaire MSB-first","MSB-first binary stream"),input(decodeWord,v=>{decodeWord=v.replace(/\s/g,"").toUpperCase()})),btn(tr("Décoder","Decode"),render))
         if(decodeWord){const invalid=validateArchitecture(a);if(invalid.length)body.append(el("pre",invalid.join("\n"),"arch-result"));else{const d=decode(a,decodeWord);body.append(el("pre",[d.text,d.status+" · "+d.bits+" bits",...d.details, d.bits&&decodeWord.length>d.bits?tr("Reste : ","Remaining: ")+decodeWord.slice(d.bits):""].filter(Boolean).join("\n"),"arch-result"))}}
     }
     function renderTypes(){
@@ -163,7 +172,7 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
         const set=(patch:Partial<SemanticType>)=>change(()=>Object.assign(t,patch))
         body.append(row(label(tr("Nom","Name"),input(t.name,v=>set({name:v}))),label(tr("Genre","Kind"),select([["enum",tr("Énumération / état FSM","Enumeration / FSM state")],["fields",tr("Champs / flags","Fields / flags")],["mask",tr("Masques","Masks")],["isa","ISA"]],t.kind,v=>set({kind:v as SemanticType["kind"],entries:v==="enum"||v==="mask"?t.entries??{}:undefined,fields:v==="fields"?t.fields??[]:undefined,architecture:v==="isa"?draft.architectures[0]?.id:undefined}))),btn(tr("Supprimer","Delete"),()=>change(()=>{draft.types=draft.types.filter(x=>x!==t);typeId=draft.types[0]?.id??""}))),label("Description",area(t.description,v=>set({description:v}))))
         if(t.kind==="enum"||t.kind==="mask")mappings(body,t.entries??{},tr("Bits → nom","Bits → name"),"0",v=>set({entries:v}))
-        if(t.kind==="fields"){t.fields??=[];instructionFields(body,t.fields,Math.max(8,...t.fields.map(f=>f.offset+f.width)),true)}
+        if(t.kind==="fields"){t.fields??=[];instructionFields(body,t.fields,()=>Math.max(8,...(t.fields??[]).map(f=>f.offset+f.width)),true)}
         if(t.kind==="isa")body.append(label("ISA",select([["",tr("Choisir","Choose")],...draft.architectures.map(a=>[a.id,a.name] as [string,string])],t.architecture??"",v=>set({architecture:v}))))
         const result=el("pre","—","arch-result"),preview=input("",v=>{const r=interpret(draft,t.id,v);result.textContent=[(r.valid?"":"⚠ ")+r.text,...r.details].join("\n")})
         body.append(el("h3",tr("Aperçu","Preview")),label(tr("Binaire","Binary"),preview),result)
@@ -173,8 +182,8 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
         body.append(el("h3",tr("Liaisons aux signaux réels","Live signal bindings")),el("p",tr("Les chemins désignent des instances, pas des copies de circuit. Les liaisons manquantes sont conservées et signalées.","Paths refer to instances, not circuit copies. Missing bindings are retained and flagged.")))
         const current=listSignals(editor)
         const matching=current.filter(s=>signalLabel(s.ref).toLowerCase().includes(query.toLowerCase()))
-        const filter=input(query,v=>change(()=>{query=v;selectedSignal=""}));filter.placeholder=tr("Filtrer par chemin","Filter by path")
-        body.append(row(filter,btn(tr("Actualiser valeurs","Refresh values"),render)))
+        const filter=input(query,v=>{query=v;selectedSignal=""});filter.placeholder=tr("Filtrer par chemin","Filter by path")
+        body.append(row(filter,btn(tr("Filtrer / actualiser","Filter / refresh"),render)))
         const options:[string,string][]=[["",tr("Sélectionner un signal","Select a signal")],...matching.slice(0,1000).map(s=>[annotationKey(s.ref),signalLabel(s.ref)] as [string,string])]
         if(matching.length>1000)body.append(el("p",tr("Plus de 1000 résultats : affinez le filtre.","More than 1000 results: refine the filter."),"arch-muted"))
         body.append(select(options,selectedSignal,v=>change(()=>{selectedSignal=v})))
@@ -196,10 +205,13 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
         }
     }
     function render(){
+        const scroll=content.scrollTop
+        refreshVisual=()=>{}
         nav.replaceChildren();content.replaceChildren()
         for(const [id,name] of [["isa","ISA"],["types",tr("Types sémantiques","Semantic types")],["signals",tr("Signaux","Signals")]])nav.append(btn(name,()=>change(()=>{tab=id}),tab===id?"active":""))
         if(tab==="isa")renderISA();else if(tab==="types")renderTypes();else renderSignals()
         refreshErrors()
+        content.scrollTop=scroll
     }
     render()
 }

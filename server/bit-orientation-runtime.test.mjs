@@ -235,7 +235,7 @@ async function exerciseISAResults(evaluate, call) {
         editor.openArchitectureWorkbench()
     }
     const controlPoint=(kind,name)=>{
-        const d=document.querySelector(".arch-dialog[open]")
+        const d=window.Logic.singleton.html.rootDiv.querySelector(".arch-dialog[open]")
         if(!d)throw Error("No workbench")
         const node=kind==="button"?[...d.querySelectorAll("button")].find(b=>name.includes(b.textContent.trim())):
             [...d.querySelectorAll("label")].find(l=>name.includes(l.querySelector("span")?.textContent))?.querySelector("input")
@@ -256,7 +256,7 @@ async function exerciseISAResults(evaluate, call) {
         await call("Input.insertText",{text:value})
     }
     const inspect=()=>{
-        const d=document.querySelector(".arch-dialog[open]")
+        const d=window.Logic.singleton.html.rootDiv.querySelector(".arch-dialog[open]")
         const results=[...d.querySelectorAll("pre.arch-result")]
         function luminance(color){
             const parts=color.match(/[\d.]+/g).slice(0,3).map(Number).map(n=>n/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4)
@@ -273,7 +273,7 @@ async function exerciseISAResults(evaluate, call) {
                 const s=getComputedStyle(parent)
                 if(["hidden","auto","scroll","clip"].includes(s.overflowY)||["hidden","auto","scroll","clip"].includes(s.overflowX))clips.push(parent.getBoundingClientRect())
             }
-            const visible=rects.length>0&&rects.every(r=>r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&clips.every(c=>r.top>=c.top-1&&r.bottom<=c.bottom+1&&r.left>=c.left-1&&r.right<=c.right+1)&&el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)))
+            const visible=rects.length>0&&rects.every(r=>r.left>=0&&r.top>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1&&clips.every(c=>r.top>=c.top-1&&r.bottom<=c.bottom+1&&r.left>=c.left-1&&r.right<=c.right+1)&&el.contains(el.getRootNode().elementFromPoint(r.left+r.width/2,r.top+r.height/2)))
             return {text:el.textContent,color:style.color,background:style.backgroundColor,contrast:Number(contrast.toFixed(2)),visible,display:style.display,visibility:style.visibility,opacity:style.opacity}
         }
         const stream=[...d.querySelectorAll("label")].find(l=>["Flux binaire MSB-first","MSB-first binary stream"].includes(l.querySelector("span")?.textContent))?.querySelector("input")?.value
@@ -291,7 +291,7 @@ async function exerciseISAResults(evaluate, call) {
         await delay(150)
         const decoded=await evaluate("("+inspect.toString()+")()")
         report.push({theme,encoded,decoded})
-        await evaluate('document.querySelector(".arch-dialog[open]").close(); true')
+        await evaluate('window.Logic.singleton.html.rootDiv.querySelector(".arch-dialog[open]").close(); true')
         await delay(50)
     }
     console.log("ISA visibility diagnostics "+JSON.stringify(report))

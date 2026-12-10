@@ -174,7 +174,7 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
         const decOutput=el("section","","arch-preview-panel")
         decOutput.append(el("h3",tr("Résultat du décodage","Decoding result")),decodeResult)
         results.append(encOutput,decOutput)
-        const stream=input(decodeWord,v=>{decodeWord=v.replace(/\\s/g,"").toUpperCase()})
+        const stream=input(decodeWord,v=>{decodeWord=v.replace(/\s/g,"").toUpperCase()})
         const refreshEncode=()=>{
             encodeResult.textContent=encodeError||(encoded?encoded+" · "+hexValue(encoded):tr("Aucun encodage pour le moment.","No encoding yet."))
         }
@@ -184,9 +184,9 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
                 return
             }
             const invalid=validateArchitecture(a)
-            if(invalid.length){decodeResult.textContent=invalid.join("\\n");return}
+            if(invalid.length){decodeResult.textContent=invalid.join("\n");return}
             const d=decode(a,decodeWord)
-            decodeResult.textContent=[d.text,d.status+" · "+d.bits+" bits",...d.details,d.bits&&decodeWord.length>d.bits?tr("Reste : ","Remaining: ")+decodeWord.slice(d.bits):""].filter(Boolean).join("\\n")
+            decodeResult.textContent=[d.text,d.status+" · "+d.bits+" bits",...d.details,d.bits&&decodeWord.length>d.bits?tr("Reste : ","Remaining: ")+decodeWord.slice(d.bits):""].filter(Boolean).join("\n")
         }
         const reveal=(result:HTMLElement)=>{
             // Show both outputs when they fit; on a very small screen prefer the requested one.
@@ -207,7 +207,7 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
                 for(const [name,control] of operands)encodeValues[name]=control.value
                 try{
                     const err=validateArchitecture(a)
-                    if(err.length)throw Error(err.join("\\n"))
+                    if(err.length)throw Error(err.join("\n"))
                     encoded=encode(a,i.id,encodeValues)
                     decodeWord=encoded
                     stream.value=encoded
@@ -219,7 +219,7 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
             }))
         }else encodePanel.append(el("p",tr("Sélectionnez une instruction à encoder.","Select an instruction to encode."),"arch-muted"))
         decodePanel.append(el("h3",tr("Aperçu de décodage","Decode preview")),label(tr("Flux binaire MSB-first","MSB-first binary stream"),stream),btn(tr("Décoder","Decode"),()=>{
-            decodeWord=stream.value.replace(/\\s/g,"").toUpperCase()
+            decodeWord=stream.value.replace(/\s/g,"").toUpperCase()
             stream.value=decodeWord
             refreshDecode()
             reveal(decodeResult)

@@ -13,6 +13,8 @@ import * as pngMeta from 'png-metadata-writer'
 import { ComponentFactory } from "./ComponentFactory"
 import { ComponentList } from "./ComponentList"
 import { ComponentMenu, ComponentSection, getAllComponentTypes } from "./ComponentMenu"
+import { emptyArchitectureProject, readProject, type ArchitectureProject } from "./Architecture"
+import { openArchitectureDialog } from "./ArchitectureDialog"
 import { openPinLayoutDialog } from "./PinLayoutDialog"
 import { openComponentTestingDialog } from "./ComponentTestingDialog"
 import { openComponentLibraryDialog } from "./ComponentLibraryDialog"
@@ -334,6 +336,22 @@ export class LogicEditor extends HTMLElement implements DrawableParent {
         showUserDataLinkContainer: HTMLDivElement,
     } | undefined = undefined
     public userdata: string | Record<string, unknown> | undefined = undefined
+    public architectureProject: ArchitectureProject = emptyArchitectureProject()
+
+    public setArchitectureProject(project: ArchitectureProject) {
+        if (this.mode < Mode.DESIGN || this.noLoadSave) throw Error("Architecture metadata requires an editable project")
+        this.architectureProject = readProject(project)
+        this.setDirty("architecture metadata")
+        this.editTools.undoMgr.takeSnapshot()
+        this.editTools.redrawMgr.requestRedraw({why:"semantic annotation changed"})
+        this.recalcPropagateAndDrawIfNeeded()
+    }
+
+    public openArchitectureWorkbench() {
+        if (this.mode < Mode.DESIGN || this.noLoadSave) return
+        this._dontHogFocus = true
+        openArchitectureDialog(this,()=>{this._dontHogFocus=false;this.focus()})
+    }
 
     private _baseUIDrawingScale = 1
     private _userDrawingScale = 1

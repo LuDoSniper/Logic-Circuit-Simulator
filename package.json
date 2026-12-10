@@ -44,7 +44,7 @@
     "electron": "electron .",
     "server:static": "python tools/local_server.py 8088",
     "test:server": "node --test server/server.test.mjs",
-    "test:component": "node --test server/component-testing.test.mjs server/bit-orientation-runtime.test.mjs"
+    "test:component": "node --test server/component-testing.test.mjs server/architecture.test.mjs server/bit-orientation-runtime.test.mjs"
   },
   "watch": {
     "bundle": {

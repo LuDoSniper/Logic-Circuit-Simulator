@@ -1,0 +1,495 @@
+{
+  "schema": 1,
+  "architecture": {
+    "id": "course-cpu",
+    "name": "CPU 8 bits — référence de cours",
+    "version": "0.1",
+    "description": "Exemple modifiable, non intégré au moteur. Les formats HALT/NOT et les bits non précisés sont des conventions provisoires.",
+    "wordBits": 8,
+    "addressUnitBits": 8,
+    "registers": {
+      "10": "R2",
+      "11": "R3",
+      "00": "R0",
+      "01": "R1"
+    },
+    "flags": {
+      "Z": "Zero",
+      "C": "Carry",
+      "N": "Negative"
+    },
+    "instructions": [
+      {
+        "id": "halt",
+        "name": "HALT",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "0000"
+          },
+          {
+            "name": "reserved",
+            "offset": 4,
+            "width": 4,
+            "fixed": "0000",
+            "reserved": true
+          }
+        ],
+        "syntax": "HALT",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "mov",
+        "name": "MOV",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "0001"
+          },
+          {
+            "name": "dst",
+            "offset": 4,
+            "width": 2,
+            "register": true
+          },
+          {
+            "name": "src",
+            "offset": 6,
+            "width": 2,
+            "register": true
+          }
+        ],
+        "syntax": "MOV {dst}, {src}",
+        "description": "Transfert entre registres",
+        "conditions": [
+          {
+            "left": "dst",
+            "op": "ne",
+            "right": "src"
+          }
+        ],
+        "priority": 0
+      },
+      {
+        "id": "ldi",
+        "name": "LDI",
+        "bits": 16,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "0001"
+          },
+          {
+            "name": "dst",
+            "offset": 4,
+            "width": 2,
+            "register": true
+          },
+          {
+            "name": "src",
+            "offset": 6,
+            "width": 2,
+            "register": true
+          },
+          {
+            "name": "imm",
+            "offset": 8,
+            "width": 8
+          }
+        ],
+        "syntax": "LDI {dst}, {imm}",
+        "description": "Immédiat sur la deuxième unité",
+        "conditions": [
+          {
+            "left": "dst",
+            "op": "eq",
+            "right": "src"
+          }
+        ],
+        "priority": 0
+      },
+      {
+        "id": "load",
+        "name": "LOAD",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "0010"
+          },
+          {
+            "name": "dst",
+            "offset": 4,
+            "width": 2,
+            "register": true
+          },
+          {
+            "name": "src",
+            "offset": 6,
+            "width": 2,
+            "register": true
+          }
+        ],
+        "syntax": "LOAD {dst}, [{src}]",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "store",
+        "name": "STORE",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "0011"
+          },
+          {
+            "name": "dst",
+            "offset": 4,
+            "width": 2,
+            "register": true
+          },
+          {
+            "name": "src",
+            "offset": 6,
+            "width": 2,
+            "register": true
+          }
+        ],
+        "syntax": "STORE [{dst}], {src}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "add",
+        "name": "ADD",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "0100"
+          },
+          {
+            "name": "dst",
+            "offset": 4,
+            "width": 2,
+            "register": true
+          },
+          {
+            "name": "src",
+            "offset": 6,
+            "width": 2,
+            "register": true
+          }
+        ],
+        "syntax": "ADD {dst}, {src}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "sub",
+        "name": "SUB",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "0101"
+          },
+          {
+            "name": "dst",
+            "offset": 4,
+            "width": 2,
+            "register": true
+          },
+          {
+            "name": "src",
+            "offset": 6,
+            "width": 2,
+            "register": true
+          }
+        ],
+        "syntax": "SUB {dst}, {src}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "cmp",
+        "name": "CMP",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "0110"
+          },
+          {
+            "name": "dst",
+            "offset": 4,
+            "width": 2,
+            "register": true
+          },
+          {
+            "name": "src",
+            "offset": 6,
+            "width": 2,
+            "register": true
+          }
+        ],
+        "syntax": "CMP {dst}, {src}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "not",
+        "name": "NOT",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "0111"
+          },
+          {
+            "name": "dst",
+            "offset": 4,
+            "width": 2,
+            "register": true
+          },
+          {
+            "name": "reserved",
+            "offset": 6,
+            "width": 2,
+            "fixed": "00",
+            "reserved": true
+          }
+        ],
+        "syntax": "NOT {dst}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "and",
+        "name": "AND",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "1000"
+          },
+          {
+            "name": "dst",
+            "offset": 4,
+            "width": 2,
+            "register": true
+          },
+          {
+            "name": "src",
+            "offset": 6,
+            "width": 2,
+            "register": true
+          }
+        ],
+        "syntax": "AND {dst}, {src}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "or",
+        "name": "OR",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "1001"
+          },
+          {
+            "name": "dst",
+            "offset": 4,
+            "width": 2,
+            "register": true
+          },
+          {
+            "name": "src",
+            "offset": 6,
+            "width": 2,
+            "register": true
+          }
+        ],
+        "syntax": "OR {dst}, {src}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "xor",
+        "name": "XOR",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "1010"
+          },
+          {
+            "name": "dst",
+            "offset": 4,
+            "width": 2,
+            "register": true
+          },
+          {
+            "name": "src",
+            "offset": 6,
+            "width": 2,
+            "register": true
+          }
+        ],
+        "syntax": "XOR {dst}, {src}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "jz",
+        "name": "JZ",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "1011"
+          },
+          {
+            "name": "address",
+            "offset": 4,
+            "width": 4
+          }
+        ],
+        "syntax": "JZ {address}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "jnz",
+        "name": "JNZ",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "1100"
+          },
+          {
+            "name": "address",
+            "offset": 4,
+            "width": 4
+          }
+        ],
+        "syntax": "JNZ {address}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "jc",
+        "name": "JC",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "1101"
+          },
+          {
+            "name": "address",
+            "offset": 4,
+            "width": 4
+          }
+        ],
+        "syntax": "JC {address}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "jn",
+        "name": "JN",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "1110"
+          },
+          {
+            "name": "address",
+            "offset": 4,
+            "width": 4
+          }
+        ],
+        "syntax": "JN {address}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "jmp",
+        "name": "JMP",
+        "bits": 8,
+        "fields": [
+          {
+            "name": "op",
+            "offset": 0,
+            "width": 4,
+            "fixed": "1111"
+          },
+          {
+            "name": "address",
+            "offset": 4,
+            "width": 4
+          }
+        ],
+        "syntax": "JMP {address}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      }
+    ]
+  }
+}

@@ -181,6 +181,7 @@ export class TopBar {
                 this.testsButton,
                 this.makeButtonWithLabel("eye", ["Debug", getLang() === "fr" ? "Inspecter les instances et les signaux" : "Inspect live instances and signals"], () => this.editor.openCircuitDebugger()),
 
+                this.editor.noLoadSave ? emptyMod : this.makeButtonWithLabel("pen", ["ISA", getLang() === "fr" ? "Atelier architectures et types sémantiques" : "Architecture and semantic type workbench"], () => this.editor.openArchitectureWorkbench()),
                 this.flexibleSep,
 
                 this.reframeButton,

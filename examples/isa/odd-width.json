@@ -1,0 +1,96 @@
+{
+  "schema": 1,
+  "architecture": {
+    "id": "odd-width",
+    "name": "Exemple 12 bits / unités 3 bits",
+    "version": "1.0",
+    "description": "Opcodes de 3 bits placés après un champ signé; longueurs de 9 et 15 bits.",
+    "wordBits": 12,
+    "addressUnitBits": 3,
+    "registers": {
+      "0": "X",
+      "1": "Y"
+    },
+    "flags": {
+      "P": "Parity"
+    },
+    "instructions": [
+      {
+        "id": "small",
+        "name": "BUMP",
+        "bits": 9,
+        "fields": [
+          {
+            "name": "delta",
+            "offset": 0,
+            "width": 4,
+            "signed": true
+          },
+          {
+            "name": "op",
+            "offset": 4,
+            "width": 3,
+            "fixed": "101"
+          },
+          {
+            "name": "r",
+            "offset": 7,
+            "width": 1,
+            "register": true
+          },
+          {
+            "name": "tag",
+            "offset": 8,
+            "width": 1,
+            "fixed": "0",
+            "reserved": true
+          }
+        ],
+        "syntax": "BUMP {r}, {delta}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      },
+      {
+        "id": "large",
+        "name": "LIT",
+        "bits": 15,
+        "fields": [
+          {
+            "name": "delta",
+            "offset": 0,
+            "width": 4,
+            "signed": true
+          },
+          {
+            "name": "op",
+            "offset": 4,
+            "width": 3,
+            "fixed": "101"
+          },
+          {
+            "name": "r",
+            "offset": 7,
+            "width": 1,
+            "register": true
+          },
+          {
+            "name": "tag",
+            "offset": 8,
+            "width": 1,
+            "fixed": "1"
+          },
+          {
+            "name": "imm",
+            "offset": 9,
+            "width": 6
+          }
+        ],
+        "syntax": "LIT {r}, {imm}",
+        "description": "",
+        "conditions": [],
+        "priority": 0
+      }
+    ]
+  }
+}

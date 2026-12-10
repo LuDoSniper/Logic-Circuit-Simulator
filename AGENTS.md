@@ -13,3 +13,7 @@ Internal lanes are LSB-first. A weighted multibit group's screen order is MSB at
 A purely visual change (orientation, pin side, compact or expanded terminals) must never alter functional lane mapping. Preserve legacy bitOrder metadata, but normalize presentation to the universal convention. Legacy compact busBitOrder=msb-first remains a logical reversal; reverseBits explicitly controls the mapping independently of display. Apply the same mapping in live simulation, test sandboxes, and functional signatures.
 
 Keep old exports loadable, preserve intentional permutations and restore connections by logical lane when recreating instances. Add asymmetric-value, orientation, connection, persistence and nested-component regressions for every change in this area.
+
+## Programmable architecture workbench
+
+Architecture metadata is optional, project-local and versioned independently. Do not hardcode a user's CPU or execute instructions in software on behalf of the circuit. Keep encoding/decoding and semantics pure, declarative, validated and shared. Bind observers to actual hierarchical instances and logical lane identities; missing references must be reported, not silently guessed. Never rewrite a circuit or memory because a definition changed. Add tests for two unrelated ISAs, variable lengths, comparisons, ambiguity, import/export and unchanged circuit outputs before releasing. Memory providers and instruction-step boundaries in future phases must use explicit real-circuit bindings.

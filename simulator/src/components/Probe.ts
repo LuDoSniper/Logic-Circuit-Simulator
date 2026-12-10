@@ -1,4 +1,5 @@
 import * as t from "io-ts"
+import { inlineSignalText } from "../SignalSemantics"
 import { probeDisplayValues } from "../BusBits"
 import { COLOR_BACKGROUND, COLOR_COMPONENT_BORDER, COMPONENT_OUTLINE_THICKNESS, GRID_STEP, INPUT_OUTPUT_DIAMETER, circle, colorForLogicValue, drawComponentName, drawValueText, drawValueTextCentered, useCompact } from "../drawutils"
 import { cls, div, style, tooltipContent } from "../htmlgen"
@@ -90,7 +91,10 @@ export class Probe extends ParametrizedComponentBase<ProbeRepr> {
             g.stroke(outline)
         }
         ctx.inNonTransformedFrame(frame => {
-            if (this._name !== undefined) drawComponentName(g,frame,this._name,binaryStringRepr(values),this,true)
+            const interpreted = inlineSignalText(this,this.parent.editor.architectureProject)
+            const raw = binaryStringRepr(values)
+            if (interpreted !== undefined) drawComponentName(g,frame,(typeof this._name === "string" ? this._name+" · " : "")+interpreted.slice(0,100)+" · "+raw,raw,this,true)
+            else if (this._name !== undefined) drawComponentName(g,frame,this._name,raw,this,true)
             if (this.numBits === 1) {
                 drawValueTextCentered(g,values[0],this)
             } else {

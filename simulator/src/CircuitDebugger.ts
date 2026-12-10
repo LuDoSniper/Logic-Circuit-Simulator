@@ -1,3 +1,4 @@
+import { componentSignals, signalInterpretation } from "./SignalSemantics"
 import { isWeightedLaneGroup } from "./BusBits"
 import { LogicEditor, type DrawParams } from "./LogicEditor"
 import { CustomComponent } from "./components/CustomComponent"
@@ -301,6 +302,13 @@ export class CircuitDebugger {
         this.notice.textContent = tr("Aucun front observé (512 pas maximum).","No edge observed (512 steps maximum).")
         this.sample()
     }
+    private displaySignal(signal: Signal, raw: string): string {
+        const formatted = formatSignal(raw,this.format)
+        if(this.replay || !this.editor.architectureProject.annotations.length)return formatted
+        const live=componentSignals(signal.component).find(s=>s.nodes.length===signal.nodes.length&&s.nodes.every((n,i)=>n===signal.nodes[i]))
+        const semantic=live?signalInterpretation(this.editor.architectureProject,live):undefined
+        return semantic?formatted+" · "+(semantic.valid?"":"⚠ ")+semantic.text:formatted
+    }
     public sample() {
         if (!this.panel) return
         if (this.root instanceof CustomComponent && !alive(this.root)) {
@@ -314,7 +322,7 @@ export class CircuitDebugger {
         if (time < this.lastTime) this.watches.forEach(w => { w.trace.length = 0; w.value = "" })
         this.lastTime = time
         if (this.clock && !alive(this.clock.component)) { this.clock = undefined; this.clockLabel.textContent = "" }
-        for (const {signal,value} of this.rows) value.textContent = formatSignal(valueOf(signal),this.format)
+        for (const {signal,value} of this.rows) value.textContent = this.displaySignal(signal,valueOf(signal))
         for (const w of this.watches) {
             const valid = alive(w.signal.component) && w.signal.nodes.every(n => n.isAlive)
             const v = valid ? valueOf(w.signal) : ""
@@ -328,7 +336,7 @@ export class CircuitDebugger {
             }
             w.value = v
             const valueNode = w.row.querySelector(".debug-watch-value")
-            if (valueNode) valueNode.textContent = valid ? formatSignal(v,this.format) : tr("Instance supprimée","Instance removed")
+            if (valueNode) valueNode.textContent = valid ? this.displaySignal(w.signal,v) : tr("Instance supprimée","Instance removed")
         }
         this.status.textContent = this.replay ? tr("Copie isolée · cas ","Isolated copy · case ")+this.replayIndex+"/"+this.replay.count+" · "+this.replayMessage : (t.isPaused ? tr("En pause","Paused") : tr("Active","Running"))+" · "+time+" ms"
         this.replayNext.disabled = !this.replay || this.replayIndex >= this.replay.count

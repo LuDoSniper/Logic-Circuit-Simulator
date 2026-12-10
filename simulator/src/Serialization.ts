@@ -1,4 +1,5 @@
 import * as t from "io-ts"
+import { readProject, type ArchitectureProject } from "./Architecture"
 import { translateWaypoint } from "./CircuitGeometry"
 import { applyOptionalToJSON } from "./ComponentTestExecution"
 import JSON5 from "json5"
@@ -18,6 +19,9 @@ import { JSONParseObject, isArray, isRecord, isString, isTag, keysOf, validateJs
 
 
 export type Circuit = CommonFields & {
+
+    /** Optional declarative CPU workbench metadata, independently versioned. */
+    architectureProject?: ArchitectureProject,
 
     /** Global circuit options */
     opts?: Record<string, unknown>,
@@ -172,6 +176,10 @@ class _Serialization {
         delete parsed.v
 
         if (parent.isMainEditor()) {
+            // Validate before clearing the existing project. Old projects get an empty workbench.
+            try { parent.architectureProject = readProject(parsed.architectureProject) }
+            catch (e) { return "Invalid architecture metadata: " + String(e) }
+            delete parsed.architectureProject
             parent.setEditorRoot(parent, false)
             parent.factory.clearCustomDefs()
             parent.factory.tryLoadCustomDefsFrom(parsed.defs)
@@ -401,6 +409,7 @@ class _Serialization {
             defs: editor.factory.customDefReprs(),
             scratch: undefined,
             userdata: editor.userdata,
+            architectureProject: editor.architectureProject.architectures.length || editor.architectureProject.types.length || editor.architectureProject.annotations.length ? structuredClone(editor.architectureProject) : undefined,
         }
 
         const editorRoot = editor.editorRoot
@@ -539,6 +548,7 @@ class _Serialization {
         stringifyCompactReprTo(parts, dataObject, "type")
         stringifyCompactReprTo(parts, dataObject, "opts")
         stringifyCompactReprTo(parts, dataObject, "userdata")
+        stringifyCompactReprTo(parts, dataObject, "architectureProject")
         stringifyCompactReprTo(parts, dataObject, "pos")
 
         const defs = dataObject.defs

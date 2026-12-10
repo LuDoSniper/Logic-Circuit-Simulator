@@ -2,7 +2,7 @@
     "compilerOptions": {
         "allowJs": true,
         "checkJs": true,
-        "target": "es2018",
+        "target": "es2020",
         "lib": [
             "ES6",
             "DOM",
@@ -10,6 +10,7 @@
             "ES2016",
             "ES2016.Array.Include",
             "ES2019",
+            "ES2020",
         ],
         
         // "module": "ES6",

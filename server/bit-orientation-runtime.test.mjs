@@ -174,7 +174,46 @@ async function exerciseSimulator() {
     eq(binary(get("I8").value),"00000100","OR I")
     eq(binary(get("Y").value),"00000101","16-input OR result")
     for(let i=1;i<16;i++)for(const g of groups(get("G"+i)))verifyGroup(g,"OR gate "+i)
-    return {combinations,nested:true,sandbox:true,or16:true}
+    // Real metadata roundtrip, UI creation/annotation and electrical non-interference.
+    await load({components:{
+        A:{type:"in",pos:[100,100],bits:8,id:ids(1,8),val:"01000001"},
+        P:{type:"probe",pos:[300,100],bits:8,in:ids(20,8),out:ids(40,8)},
+        Y:{type:"out",pos:[500,100],bits:8,id:ids(60,8)}
+    },wires:[...wire(ids(1,8),ids(20,8),true),...wire(ids(40,8),ids(60,8),true)]})
+    const initial=JSON.parse(JSON.stringify(editor.save()))
+    const isa=await (await fetch("/examples/isa/course-cpu.json")).json()
+    const pg=get("P").inputs._all[0].group.name
+    const annotation={path:["P"],direction:"in",group:"group:"+pg,width:8,type:"instruction",inline:true}
+    const metadata={schema:1,architectures:[isa.architecture],types:[{id:"instruction",name:"Instruction",description:"",kind:"isa",architecture:isa.architecture.id}],annotations:[annotation]}
+    editor.setArchitectureProject(metadata);settle()
+    eq(binary(get("Y").value),"01000001","metadata changed electrical output")
+    const serialized=JSON.parse(JSON.stringify(editor.save()))
+    eq(serialized.architectureProject,metadata,"metadata not serialized")
+    eq(serialized.components,initial.components,"metadata changed component JSON")
+    eq(serialized.wires,initial.wires,"metadata changed wiring")
+    await load(serialized)
+    eq(editor.architectureProject,metadata,"metadata not restored")
+    get("P").doSetOrient("s");settle()
+    eq(binary(get("Y").value),"01000001","rotation and metadata changed value")
+    editor.openArchitectureWorkbench()
+    const dialog=editor.html.rootDiv.querySelector(".arch-dialog")
+    check(dialog?.open,"workbench did not open")
+    const click=(selector,text)=>{const b=[...dialog.querySelectorAll(selector)].find(e=>e.textContent.trim()===text);check(b,"missing control "+text);b.click()}
+    click(".arch-nav button","ISA")
+    check(dialog.querySelector(".arch-bitstrip .arch-bit"),"visual field editor missing")
+    click(".arch-nav button",[...dialog.querySelectorAll(".arch-nav button")][2].textContent)
+    check(dialog.querySelector(".arch-content").textContent.includes("ADD R0, R1"),"live ISA annotation missing")
+    click(".arch-nav button",[...dialog.querySelectorAll(".arch-nav button")][1].textContent)
+    const add=[...dialog.querySelectorAll(".arch-sidebar button")].find(b=>b.textContent.startsWith("+"))
+    check(add,"semantic creation missing");add.click()
+    check(dialog.querySelector(".arch-primary").disabled===false,"new semantic type should be valid")
+    dialog.querySelector(".arch-primary").click()
+    check(!dialog.open,"save did not close workbench")
+    eq(editor.architectureProject.types.length,2,"UI type creation not persisted")
+    eq(binary(get("Y").value),"01000001","UI edit changed electrical output")
+    await load(initial)
+    eq(editor.architectureProject,{schema:1,architectures:[],types:[],annotations:[]},"old project inherited prior metadata")
+    return {combinations,nested:true,sandbox:true,or16:true,workbench:true}
 }
 
 test("production browser: actual lane geometry, live wiring, legacy JSON and nested test sandbox", {timeout:90000}, async t=>{
@@ -223,5 +262,5 @@ test("production browser: actual lane geometry, live wiring, legacy JSON and nes
     await call("Page.navigate",{url:"http://127.0.0.1:"+server.address().port+"/index-dist.html"})
     await until(()=>evaluate("document.readyState === 'complete' && !!window.Logic?.singleton?.html?.mainCanvas"))
     const result=await evaluate("("+exerciseSimulator.toString()+")()")
-    assert.deepEqual(result,{combinations:144,nested:true,sandbox:true,or16:true})
+    assert.deepEqual(result,{combinations:144,nested:true,sandbox:true,or16:true,workbench:true})
 })

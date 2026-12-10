@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.7.1",
+    "date": "2026-12-10",
+    "title": "Résultats de l’atelier ISA lisibles",
+    "changes": [
+      {
+        "kind": "fix",
+        "text": "Les résultats d’encodage et de décodage sont lisibles dans les thèmes clair et sombre, restent affichés sans reconstruction du panneau et sont automatiquement amenés dans la zone visible.",
+        "en": "Encoder and decoder results are readable in light and dark themes, update without rebuilding the panel and are automatically brought into view."
+      },
+      {
+        "kind": "fix",
+        "text": "La saisie et les messages d’erreur sont pris en compte immédiatement lors des actions Encoder et Décoder. Tests Chrome de contraste, visibilité et interactions réelles.",
+        "en": "Current input and errors are handled on Encode and Decode actions. Chrome regression checks contrast, visibility and real interactions."
+      }
+    ]
+  },
+  {
     "version": "0.7.0",
     "date": "2026-12-10",
     "title": "Atelier d’architectures programmables",

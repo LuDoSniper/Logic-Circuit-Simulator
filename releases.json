@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.7.0",
+    "date": "2026-12-10",
+    "title": "Atelier d’architectures programmables",
+    "changes": [
+      {
+        "kind": "feature",
+        "text": "Gestionnaire d’ISA déclaratives, champs binaires visuels, conditions de décodage, encodeur et aperçu de décodage pour différentes longueurs.",
+        "en": "Declarative ISA manager, visual bit fields, decoding conditions, encoder and decode preview for variable instruction lengths."
+      },
+      {
+        "kind": "feature",
+        "text": "Types sémantiques et liaisons persistantes aux signaux réels : énumérations, champs, masques, ISA, infobulles, sondes et inspection hiérarchique.",
+        "en": "Semantic types and persistent real-signal bindings: enumerations, fields, masks, ISA, tooltips, probes and hierarchical inspection."
+      },
+      {
+        "kind": "feature",
+        "text": "Import/export des architectures et ateliers JSON versionnés, sans modification du comportement électrique. Deux ISA de référence et tests automatisés.",
+        "en": "Versioned architecture and workbench JSON import/export, without modifying electrical behavior. Two reference ISAs and automated tests."
+      }
+    ]
+  },
+  {
     "version": "0.6.4",
     "date": "2026-12-09",
     "title": "Ordre universel des bits et bus fiables",

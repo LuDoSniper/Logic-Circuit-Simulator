@@ -171,7 +171,12 @@ export function openArchitectureDialog(editor:LogicEditor,onClose:()=>void){
         if(!t){body.append(el("p",tr("Créez une énumération, des champs, un masque ou un type ISA.","Create an enumeration, fields, mask or ISA type.")));return}
         const set=(patch:Partial<SemanticType>)=>change(()=>Object.assign(t,patch))
         body.append(row(label(tr("Nom","Name"),input(t.name,v=>set({name:v}))),label(tr("Genre","Kind"),select([["enum",tr("Énumération / état FSM","Enumeration / FSM state")],["fields",tr("Champs / flags","Fields / flags")],["mask",tr("Masques","Masks")],["isa","ISA"]],t.kind,v=>set({kind:v as SemanticType["kind"],entries:v==="enum"||v==="mask"?t.entries??{}:undefined,fields:v==="fields"?t.fields??[]:undefined,architecture:v==="isa"?draft.architectures[0]?.id:undefined}))),btn(tr("Supprimer","Delete"),()=>change(()=>{draft.types=draft.types.filter(x=>x!==t);typeId=draft.types[0]?.id??""}))),label("Description",area(t.description,v=>set({description:v}))))
-        if(t.kind==="enum"||t.kind==="mask")mappings(body,t.entries??{},tr("Bits → nom","Bits → name"),"0",v=>set({entries:v}))
+        if(t.kind==="enum"||t.kind==="mask"){
+            mappings(body,t.entries??{},tr("Bits → nom","Bits → name"),"0",v=>set({entries:v}))
+            const desc=el("section","","arch-section");desc.append(el("h3",tr("Descriptions des valeurs","Value descriptions")))
+            for(const [key,name] of Object.entries(t.entries??{}))desc.append(label(key+" · "+name,input(t.entryDescriptions?.[key]??"",v=>set({entryDescriptions:{...t.entryDescriptions,[key]:v}}))))
+            body.append(desc)
+        }
         if(t.kind==="fields"){t.fields??=[];instructionFields(body,t.fields,()=>Math.max(8,...(t.fields??[]).map(f=>f.offset+f.width)),true)}
         if(t.kind==="isa")body.append(label("ISA",select([["",tr("Choisir","Choose")],...draft.architectures.map(a=>[a.id,a.name] as [string,string])],t.architecture??"",v=>set({architecture:v}))))
         const result=el("pre","—","arch-result"),preview=input("",v=>{const r=interpret(draft,t.id,v);result.textContent=[(r.valid?"":"⚠ ")+r.text,...r.details].join("\n")})

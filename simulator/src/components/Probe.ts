@@ -92,7 +92,9 @@ export class Probe extends ParametrizedComponentBase<ProbeRepr> {
         }
         ctx.inNonTransformedFrame(frame => {
             const interpreted = inlineSignalText(this,this.editor.architectureProject)
-            if (this._name !== undefined || interpreted !== undefined) drawComponentName(g,frame,this._name ?? "·",interpreted === undefined ? binaryStringRepr(values) : interpreted.slice(0,100)+" · "+binaryStringRepr(values),this,true)
+            const raw = binaryStringRepr(values)
+            if (interpreted !== undefined) drawComponentName(g,frame,(typeof this._name === "string" ? this._name+" · " : "")+interpreted.slice(0,100)+" · "+raw,raw,this,true)
+            else if (this._name !== undefined) drawComponentName(g,frame,this._name,raw,this,true)
             if (this.numBits === 1) {
                 drawValueTextCentered(g,values[0],this)
             } else {

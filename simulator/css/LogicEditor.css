@@ -1304,3 +1304,54 @@ svg text {
 .debug-history svg { display:block; width:100%; color:#21855b; background:#8794a511; }
 .dark .debug-history svg { color:#6ee7b7; }
 .logica-debugger h4 { font-size:14px; margin:12px 0 6px; }
+
+/* Optional processor workbench, isolated from the electrical canvas. */
+.arch-dialog { --arch-bg:#f8fafc; --arch-panel:#fff; --arch-text:#182331; --arch-muted:#586779; --arch-border:#ccd5e0; --arch-accent:#285ac3; --arch-active:#e9f0ff; color:var(--arch-text); background:var(--arch-bg); border:1px solid var(--arch-border); border-radius:14px; padding:0; width:min(1220px,96vw); max-width:96vw; max-height:94vh; height: min(840px,94vh); box-shadow:0 20px 70px #0005; overflow:hidden; font:13px system-ui,sans-serif; }
+.dark .arch-dialog { --arch-bg:#171d27; --arch-panel:#222b37; --arch-text:#e7edf5; --arch-muted:#a8b6c8; --arch-border:#415167; --arch-accent:#80aaff; --arch-active:#2a3e61; }
+.arch-dialog[open] { display:flex; flex-direction:column; }
+.arch-dialog::backdrop { background:#10172899; backdrop-filter:blur(2px); }
+.arch-dialog * { box-sizing:border-box; }
+.arch-header { padding:18px 22px 10px; display:flex; align-items:flex-start; justify-content:space-between; }
+.arch-header h2 { font-size:24px; margin:4px 0; font-weight:650; }
+.arch-header small { font-size:10px; letter-spacing:1.6px; color:var(--arch-accent); font-weight:700; }
+.arch-header p,.arch-muted { color:var(--arch-muted); margin:4px 0 10px; }
+.arch-nav { display:flex; gap:5px; padding:0 22px 12px; border-bottom:1px solid var(--arch-border); }
+.arch-dialog button,.arch-dialog input,.arch-dialog select,.arch-dialog textarea { color:inherit; font:inherit; background:var(--arch-panel); border:1px solid var(--arch-border); border-radius:6px; padding:7px 9px; min-width:0; }
+.arch-dialog button { cursor:pointer; font-weight:550; white-space:normal; }
+.arch-dialog button:hover,.arch-dialog button.active { background:var(--arch-active); border-color:var(--arch-accent); }
+.arch-dialog button:disabled { opacity:.45; cursor:not-allowed; }
+.arch-dialog button.arch-primary { color:white; background:#285ac3; border-color:#285ac3; }
+.arch-dialog button.arch-close { font-size:18px; padding:2px 9px; }
+.arch-dialog input:not([type=checkbox]),.arch-dialog textarea,.arch-dialog select { width:100%; }
+.arch-dialog input[type=checkbox] { width:16px; height:16px; accent-color:var(--arch-accent); }
+.arch-dialog textarea { resize:vertical; min-height:55px; }
+.arch-content { flex:1; min-height:0; overflow:auto; display:flex; align-items:flex-start; gap:16px; padding:16px 22px; }
+.arch-sidebar { position:sticky; top:0; flex:0 0 180px; display:flex; flex-direction:column; gap:6px; max-height:100%; overflow:auto; }
+.arch-sidebar button,.arch-instruction-list button { text-align:left; overflow-wrap:anywhere; }
+.arch-body { flex:1; min-width:0; }
+.arch-body h3,.arch-sidebar h3,.arch-instruction-list h3 { font-size:14px; margin:8px 0; }
+.arch-section,.arch-fieldcard { border:1px solid var(--arch-border); background:var(--arch-panel); padding:10px; border-radius:8px; margin:8px 0; }
+.arch-row { display:flex; align-items:flex-end; flex-wrap:wrap; gap:8px; margin:7px 0; }
+.arch-row > .arch-field { flex:1 1 105px; }
+.arch-row > input,.arch-row > select { flex:1 1 100px; width:auto!important; }
+.arch-row > span { flex:1; overflow-wrap:anywhere; }
+.arch-field { display:flex; flex-direction:column; gap:4px; min-width:0; margin:4px 0; }
+.arch-field > span { font-size:11px; font-weight:650; color:var(--arch-muted); }
+.arch-instruction-layout { display:flex; gap:12px; align-items:flex-start; border-top:1px solid var(--arch-border); margin-top:14px; padding-top:12px; }
+.arch-instruction-list { flex:0 0 128px; display:flex; flex-direction:column; gap:5px; }
+.arch-instruction { flex:1; min-width:0; }
+.arch-bitstrip { display:flex; overflow:auto; padding:5px 0; }
+.arch-bit { flex:0 0 26px; display:flex; flex-direction:column; align-items:center; justify-content:center; height:45px; border:1px solid var(--arch-border); font:600 14px monospace; background:#8895a422; }
+.arch-bit.fixed { background:#3b82f63b; color:var(--arch-text); }
+.arch-bit.variable { background:#a855f73b; color:var(--arch-text); }
+.arch-bit.reserved { background:#8895a455; }
+.arch-bit.unassigned { background:#dc26262a; }
+.arch-bit small { font:10px monospace; color:var(--arch-muted); margin-top:3px; }
+.arch-result,.arch-signal-tooltip { white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.5 monospace; }
+.arch-result { background:var(--arch-panel); border:1px solid var(--arch-border); border-radius:6px; padding:10px; }
+.arch-signal-tooltip { padding:8px 2px 2px; margin-top:8px; border-top:1px solid #8794a577; max-width:460px; max-height:300px; overflow:auto; }
+.arch-errors { padding:0 22px; color:#b42318; max-height:100px; overflow:auto; font-size:12px; }
+.dark .arch-errors { color:#fca5a5; }
+.arch-footer { padding:12px 22px; border-top:1px solid var(--arch-border); display:flex; align-items:center; justify-content:flex-end; gap:7px; flex-wrap:wrap; }
+.arch-status { margin-right:auto; color:var(--arch-muted); }
+@media(max-width:750px) { .arch-content { display:block; padding:12px; } .arch-sidebar { position:static; flex-direction:row; flex-wrap:wrap; margin-bottom:12px; } .arch-instruction-layout { display:block; } .arch-instruction-list { flex-direction:row; flex-wrap:wrap; margin-bottom:10px; } .arch-header,.arch-footer,.arch-nav { padding-left:12px; padding-right:12px; } }
